@@ -1,0 +1,50 @@
+name: Windows builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build application and Windows packages
+        run: npm run dist
+
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: CopyMaster-Windows
+          path: |
+            dist/CopyMaster-Portable-*.exe
+            dist/CopyMaster-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/CopyMaster-Portable-*.exe
+            dist/CopyMaster-Setup-*.exe

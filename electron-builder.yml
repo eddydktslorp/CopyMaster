@@ -1,0 +1,48 @@
+appId: com.eddydktslorp.copymaster
+productName: CopyMaster
+copyright: Copyright © 2026 eddydktslorp
+
+directories:
+  output: dist
+  buildResources: resources
+
+# Usa el binario ya instalado por npm; evita otra descarga durante el empaquetado.
+electronDist: node_modules/electron/dist
+
+files:
+  - out/**/*
+  - resources/icon.png
+  - resources/icon.ico
+  - package.json
+
+asar: true
+asarUnpack:
+  - node_modules/koffi/**/*
+  - node_modules/@koromix/**/*
+
+npmRebuild: false
+
+win:
+  icon: resources/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  artifactName: CopyMaster-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: CopyMaster
+  uninstallDisplayName: CopyMaster
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: CopyMaster-Portable-${version}-${arch}.${ext}

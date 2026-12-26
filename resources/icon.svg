@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CopyMaster">
+  <defs>
+    <linearGradient id="background" x1="40" y1="20" x2="472" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="0.46" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#4338ca"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="155" y1="105" x2="383" y2="419" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e0e7ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#1e1b4b" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="118" fill="url(#background)"/>
+  <circle cx="426" cy="76" r="170" fill="#ffffff" opacity="0.08"/>
+  <circle cx="74" cy="462" r="146" fill="#312e81" opacity="0.22"/>
+
+  <g transform="rotate(-9 250 250)">
+    <rect x="124" y="100" width="230" height="292" rx="50" fill="#ffffff" opacity="0.28"/>
+    <rect x="124" y="100" width="230" height="292" rx="50" fill="none" stroke="#ffffff" stroke-opacity="0.36" stroke-width="4"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="174" y="126" width="226" height="286" rx="48" fill="url(#glass)"/>
+    <rect x="216" y="102" width="142" height="50" rx="25" fill="#ffffff"/>
+    <rect x="247" y="114" width="80" height="10" rx="5" fill="#c7d2fe"/>
+
+    <rect x="208" y="184" width="158" height="22" rx="11" fill="#6366f1"/>
+    <rect x="208" y="229" width="122" height="16" rx="8" fill="#a5b4fc"/>
+    <rect x="208" y="265" width="142" height="16" rx="8" fill="#c7d2fe"/>
+
+    <circle cx="350" cy="354" r="38" fill="#4f46e5"/>
+    <path d="M331 354.5l12.5 12.5 25-27" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

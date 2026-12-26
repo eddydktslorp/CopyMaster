@@ -1,0 +1,26 @@
+# Dependencias y artefactos de compilación
+node_modules/
+out/
+dist/
+
+# Cachés y registros locales
+.cache/
+.npm-cache/
+*.log
+*.tmp
+
+# Datos locales de CopyMaster (historial/portable)
+CopyMasterData/
+
+# Entorno y herramientas
+.env
+.env.*
+.eslintcache
+coverage/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
