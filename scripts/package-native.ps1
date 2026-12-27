@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.2.0"
+    [string]$Version = "2.3.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,6 +9,14 @@ $releaseDirectory = Join-Path $root "release"
 
 & (Join-Path $PSScriptRoot "build-native.ps1") -OutputDirectory $buildDirectory
 New-Item -ItemType Directory -Force -Path $releaseDirectory | Out-Null
+
+# Windows UIPI impide que un proceso de integridad Baja envíe Ctrl+V a Word,
+# navegadores u otras apps normales. La carpeta de trabajo de algunos entornos
+# puede heredar una etiqueta Baja: los artefactos deben salir siempre como Media.
+& icacls.exe $releaseDirectory /setintegritylevel "(OI)(CI)Medium" | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "No se pudo fijar la integridad Media en la carpeta release; los ejecutables pueden heredar una etiqueta Baja."
+}
 
 $sourceExe = Join-Path $buildDirectory "CopyMaster.exe"
 $portable = Join-Path $releaseDirectory "CopyMaster-Portable-$Version-x64.exe"
@@ -50,6 +58,10 @@ if ($LASTEXITCODE -ne 0) {
 
 $hashLines = @()
 foreach ($artifact in @($portable, $setup)) {
+    & icacls.exe $artifact /setintegritylevel Medium | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning ("No se pudo fijar la integridad Media en {0}." -f [IO.Path]::GetFileName($artifact))
+    }
     $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
     $hashLines += "$hash *$([IO.Path]::GetFileName($artifact))"
     Write-Host ("{0} ({1:N1} MB)" -f [IO.Path]::GetFileName($artifact), ((Get-Item $artifact).Length / 1MB))

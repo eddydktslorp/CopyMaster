@@ -65,7 +65,7 @@ namespace CopyMaster
             _capture.TextCaptured = OnCapturedText;
             _capture.ImageCaptured = OnCapturedImage;
             _foregroundTimer = new DispatcherTimer();
-            _foregroundTimer.Interval = TimeSpan.FromMilliseconds(250);
+            _foregroundTimer.Interval = TimeSpan.FromMilliseconds(100);
             _foregroundTimer.Tick += delegate { TrackExternalForeground(); };
             _startHidden = startHidden;
         }
@@ -156,6 +156,11 @@ namespace CopyMaster
             {
                 _lastExternalWindow = foreground;
             }
+        }
+
+        public void CaptureExternalForeground()
+        {
+            TrackExternalForeground();
         }
 
         private bool TryRegisterHotkey(HotkeySpec spec, bool initial)
@@ -477,6 +482,7 @@ namespace CopyMaster
             int pastedClips = 0;
             string error = null;
             bool wasVisible = _window.IsVisible;
+            IntPtr intendedTarget = _lastExternalWindow;
             try
             {
                 // Ocultar un instante permite que Windows reactive la ventana que estaba detrás.
@@ -487,42 +493,62 @@ namespace CopyMaster
                     await Task.Delay(110);
                 }
 
-                IntPtr effectiveTarget = PlatformService.GetForegroundWindow();
-                if (effectiveTarget != IntPtr.Zero && effectiveTarget != _windowHandle
-                    && PlatformService.IsUsableWindow(effectiveTarget))
+                // Preferir la última ventana externa que el usuario enfocó. Solo si ya no
+                // es válida se usa la ventana que Windows activó al ocultar la paleta.
+                IntPtr effectiveTarget = intendedTarget;
+                if (effectiveTarget == _windowHandle || !PlatformService.IsUsableWindow(effectiveTarget))
                 {
-                    _lastExternalWindow = effectiveTarget;
+                    IntPtr fallback = PlatformService.GetForegroundWindow();
+                    if (fallback != IntPtr.Zero && fallback != _windowHandle
+                        && PlatformService.IsUsableWindow(fallback))
+                        effectiveTarget = fallback;
                 }
+                _lastExternalWindow = effectiveTarget;
 
-                if (!PlatformService.IsUsableWindow(_lastExternalWindow)
-                    || !PlatformService.FocusWindow(_lastExternalWindow))
+                if (!PlatformService.IsUsableWindow(effectiveTarget)
+                    || !PlatformService.FocusWindow(effectiveTarget))
                 {
                     error = "No se pudo enfocar la ventana de destino. Haz clic en el campo donde quieres pegar e inténtalo de nuevo.";
                 }
                 else
                 {
-                    foreach (PasteOperation operation in plan)
+                    // Dar tiempo a que Windows y el navegador restauren el foco interno del
+                    // campo editable antes de inyectar Ctrl+V.
+                    await Task.Delay(300);
+                    if (PlatformService.GetForegroundWindow() != effectiveTarget)
                     {
-                        if (_quitting) break;
-                        if (operation.Image != null)
+                        PlatformService.FocusWindow(effectiveTarget);
+                        await Task.Delay(160);
+                    }
+                    if (PlatformService.GetForegroundWindow() != effectiveTarget)
+                    {
+                        error = "La ventana de destino perdió el foco antes de pegar. Haz clic en el campo e inténtalo de nuevo.";
+                    }
+                    else
+                    {
+                        foreach (PasteOperation operation in plan)
                         {
-                            if (operation.Image.ImageSource == null)
-                                throw new InvalidOperationException("No se pudo leer una de las imágenes seleccionadas.");
-                            ClipboardService.SetImage(operation.Image.ImageSource);
-                            _capture.IgnoreCurrentImage();
-                            await Task.Delay(70);
-                            PlatformService.SendCtrlV();
-                            await Task.Delay(150);
-                            pastedClips++;
-                        }
-                        else
-                        {
-                            ClipboardService.SetText(operation.Text);
-                            _capture.IgnoreCurrentText();
-                            await Task.Delay(50);
-                            PlatformService.SendCtrlV();
-                            await Task.Delay(150);
-                            if (!operation.IsSeparator) pastedClips++;
+                            if (_quitting) break;
+                            if (operation.Image != null)
+                            {
+                                if (operation.Image.ImageSource == null)
+                                    throw new InvalidOperationException("No se pudo leer una de las imágenes seleccionadas.");
+                                ClipboardService.SetImage(operation.Image.ImageSource);
+                                _capture.IgnoreCurrentImage();
+                                await Task.Delay(70);
+                                PlatformService.SendCtrlV();
+                                await Task.Delay(150);
+                                pastedClips++;
+                            }
+                            else
+                            {
+                                ClipboardService.SetText(operation.Text);
+                                _capture.IgnoreCurrentText();
+                                await Task.Delay(50);
+                                PlatformService.SendCtrlV();
+                                await Task.Delay(150);
+                                if (!operation.IsSeparator) pastedClips++;
+                            }
                         }
                     }
                 }

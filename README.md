@@ -1,4 +1,4 @@
-# CopyMaster 2.2 — nativo
+# CopyMaster 2.3 — nativo
 
 **Portapapeles multiposición para Windows.** Copia fragmentos de cualquier
 cantidad de aplicaciones, elige en qué orden usarlos y pégalos uno tras otro
@@ -37,8 +37,8 @@ esas dependencias, por lo que fue la opción más estable y compatible.
 - Conserva los últimos **100 fragmentos** de forma persistente entre reinicios.
 - Evita duplicados: volver a copiar algo lo mueve al inicio del historial.
 - Muestra una **paleta flotante siempre encima** con `Alt + V` (atajo configurable y persistente).
-- **Interfaz compacta**: tarjetas reducidas y ventana de 600×64 plegada / 600×232 desplegada,
-  con búsqueda, desplazamiento y acciones siempre accesibles.
+- **Interfaz compacta con lista vertical**: filas de 50 px con miniatura, vista previa y hora;
+  ventana de 600×64 plegada / 600×300 desplegada.
 - Al hacer clic en una tarjeta, **pega directamente** en la última aplicación externa
   (Word, navegador, editor, etc.). `Ctrl+clic` copia sin pegar.
 - Incluye **Modo elegir** para seleccionar varios fragmentos en un orden concreto.
@@ -47,7 +47,7 @@ esas dependencias, por lo que fue la opción más estable y compatible.
   fragmento con `Ctrl+V` global y respeta el orden de selección.
 - Separadores opcionales de espacio, salto de línea o ambos entre fragmentos.
 - **Buscador instantáneo** en el historial de textos.
-- **Scroll horizontal** con rueda del ratón, barra de desplazamiento y gesto táctil.
+- **Scroll vertical** con rueda del ratón y gesto táctil; la barra fea queda oculta.
 - **Pausar captura** desde el menú Editar o la bandeja, para evitar guardar
   contenido temporal.
 - Temas (Oscuro, Claro, Medianoche, Rosa), color de acento, opacidad y estilo de fondo.
@@ -83,18 +83,18 @@ desde la bandeja o con `Alt+V`.
 - La aplicación de destino es la última ventana externa enfocada. Si haces clic
   en Word antes de pulsar una tarjeta, Word es el destino; no hace falta activar
   ningún “modo overlay” aparte.
-- Windows no permite que una aplicación normal envíe entrada a ventanas
-  ejecutadas como administrador. En ese caso hay que ejecutar CopyMaster con el
-  mismo nivel de permisos.
+- Windows UIPI bloquea la entrada simulada desde procesos de integridad Baja o
+  hacia ventanas ejecutadas como administrador. Ejecuta CopyMaster con permiso
+  normal (integridad Media) y, si el destino es administrador, con el mismo nivel.
 
 ## Descargas y compatibilidad
 
 Los artefactos de la versión actual se publican en la sección **Releases** del
 repositorio. En esta copia local están en `release/`:
 
-- **`CopyMaster-Portable-2.2.0-x64.exe`**: ejecutable portable de un solo archivo.
+- **`CopyMaster-Portable-2.3.0-x64.exe`**: ejecutable portable de un solo archivo.
   No requiere instalación.
-- **`CopyMaster-Setup-2.2.0-x64.exe`**: instalador NSIS por usuario.
+- **`CopyMaster-Setup-2.3.0-x64.exe`**: instalador NSIS por usuario.
 - **`SHA256SUMS.txt`**: hashes SHA-256 de ambos ejecutables.
 
 Requisitos: **Windows 10/11 x64** con **.NET Framework 4.8** (incluido de serie
@@ -105,6 +105,13 @@ El instalador detiene primero cualquier instancia anterior de `CopyMaster.exe`
 con `taskkill`, por lo que no se queda bloqueado en el aviso “No se puede cerrar
 CopyMaster”. Al desinstalar se conserva `CopyMasterData/` para no perder el
 historial.
+
+El empaquetador marca la carpeta `release` y ambos ejecutables con **integridad
+Media**. Esto es necesario porque Windows bloquea `SendInput` (el `Ctrl+V` real)
+cuando el ejecutable se ejecuta en integridad Baja, algo que puede heredarse de
+una carpeta de trabajo restringida. Si mueves el portable a otra carpeta, esa
+carpeta debe tener también integridad Media (las carpetas normales de Windows
+la tienen por defecto).
 
 Los ejecutables no están firmados digitalmente con un certificado de pago.
 Windows SmartScreen puede mostrar un aviso la primera vez; comprueba que el
@@ -137,7 +144,7 @@ No hay `npm`, `node_modules` ni bundler. Se usa el compilador de C# incluido en
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test-native.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build-native.ps1
-powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.2.0
+powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.3.0
 ```
 
 `test-native.ps1` compila y ejecuta las pruebas de persistencia, migración y atajos.
@@ -172,10 +179,13 @@ Decisiones importantes:
   PNG en `media/`. El formato sigue siendo compatible con los datos de CopyMaster 1.0.
 - El historial se limita a 100 elementos y elimina los archivos de imagen
   asociados cuando se borra o se supera el límite.
-- La cola de pegado se construye mientras la paleta sigue visible; cada operación
-  escribe el portapapeles y llama a `SendInput` con la estructura nativa `INPUT`.
-- El foco se fuerza con `AttachThreadInput` + `SetForegroundWindow`, la técnica
-  que Windows permite a un proceso de usuario para activar su ventana de destino.
+- La cola de pegado se construye antes de ocultar la paleta un instante; cada
+  operación escribe el portapapeles y llama a `SendInput` con la estructura
+  nativa `INPUT`.
+- Al ocultarse la paleta, Windows reactiva la última ventana externa. Si no lo
+  hace, se usa `AttachThreadInput` + `SetForegroundWindow` sin llamar a
+  `SetFocus` sobre la ventana de nivel superior (eso rompía el foco interno de
+  navegadores como Brave/Chrome).
 - La paleta es una ventana `Topmost` que no se oculta al cambiar de aplicación.
   Tras pegar, el foco vuelve al destino y la paleta permanece disponible.
 - Las escrituras de CopyMaster se marcan en el observador para que no se
@@ -200,8 +210,8 @@ trabajo `.github/workflows/build.yml`.
 3. Para publicar una versión:
 
    ```bash
-   git tag v2.2.0
-   git push origin v2.2.0
+   git tag v2.3.0
+   git push origin v2.3.0
    ```
 
 El flujo instala NSIS, ejecuta las pruebas nativas, empaqueta ambos ejecutables,

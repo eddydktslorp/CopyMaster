@@ -38,8 +38,11 @@ namespace CopyMaster
         public static bool FocusWindow(IntPtr target)
         {
             if (!NativeMethods.IsWindow(target)) return false;
+            // No tocar una ventana que ya está activa: en navegadores, un ShowWindow
+            // innecesario puede robar el foco al campo editable que había dentro.
+            if (NativeMethods.GetForegroundWindow() == target) return true;
             if (NativeMethods.IsIconic(target)) NativeMethods.ShowWindow(target, NativeMethods.SW_RESTORE);
-            else NativeMethods.ShowWindow(target, NativeMethods.SW_SHOW);
+            else if (!NativeMethods.IsWindowVisible(target)) NativeMethods.ShowWindow(target, NativeMethods.SW_SHOW);
 
             for (int attempt = 0; attempt < 2; attempt++)
             {
@@ -60,7 +63,6 @@ namespace CopyMaster
 
                 NativeMethods.BringWindowToTop(target);
                 NativeMethods.SetForegroundWindow(target);
-                NativeMethods.SetFocus(target);
 
                 if (attachedTarget) NativeMethods.AttachThreadInput(currentThread, targetThread, false);
                 if (attachedForeground) NativeMethods.AttachThreadInput(currentThread, foregroundThread, false);
@@ -71,21 +73,16 @@ namespace CopyMaster
 
         public static void SendCtrlV()
         {
-            NativeMethods.INPUT[] down = new NativeMethods.INPUT[]
+            NativeMethods.INPUT[] inputs = new NativeMethods.INPUT[]
             {
                 MakeKeyInput(NativeMethods.VK_CONTROL, 0),
-                MakeKeyInput(NativeMethods.VK_V, 0)
-            };
-            NativeMethods.INPUT[] up = new NativeMethods.INPUT[]
-            {
+                MakeKeyInput(NativeMethods.VK_V, 0),
                 MakeKeyInput(NativeMethods.VK_V, NativeMethods.KEYEVENTF_KEYUP),
                 MakeKeyInput(NativeMethods.VK_CONTROL, NativeMethods.KEYEVENTF_KEYUP)
             };
             int size = Marshal.SizeOf(typeof(NativeMethods.INPUT));
-            uint sentDown = NativeMethods.SendInput((uint)down.Length, down, size);
-            Thread.Sleep(22);
-            uint sentUp = NativeMethods.SendInput((uint)up.Length, up, size);
-            if (sentDown != down.Length || sentUp != up.Length)
+            uint sent = NativeMethods.SendInput((uint)inputs.Length, inputs, size);
+            if (sent != inputs.Length)
             {
                 throw new InvalidOperationException("Windows rechazó la entrada de teclado simulada.");
             }
