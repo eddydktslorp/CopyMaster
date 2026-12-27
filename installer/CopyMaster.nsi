@@ -59,6 +59,8 @@ Section "CopyMaster" SecMain
   DetailPrint "Cerrando instancias anteriores de CopyMaster..."
   nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster.exe /F'
   Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-${APP_VERSION}-x64.exe /F'
+  Pop $0
   Sleep 650
 
   SetOutPath "$INSTDIR"
@@ -86,6 +88,8 @@ SectionEnd
 Section "Uninstall"
   DetailPrint "Cerrando CopyMaster..."
   nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster.exe /F'
+  Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-${APP_VERSION}-x64.exe /F'
   Pop $0
   Sleep 500
 
