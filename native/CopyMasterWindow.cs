@@ -533,10 +533,11 @@ namespace CopyMaster
             Grid body = new Grid();
             Grid.SetRow(body, 1);
             _clipScroll = new ScrollViewer();
-            _clipScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
+            _clipScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             _clipScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             _clipScroll.CanContentScroll = false;
             _clipScroll.Focusable = false;
+            _clipScroll.PanningMode = PanningMode.HorizontalOnly;
             _clipScroll.PreviewMouseWheel += OnClipWheel;
             _clipPanel = new StackPanel();
             _clipPanel.Orientation = Orientation.Horizontal;
@@ -674,10 +675,8 @@ namespace CopyMaster
                     _app.IsExpanded ? "Contraer barra" : "Expandir barra",
                     delegate { _app.ToggleExpanded(); }
                 ));
-                entries.Add(new MenuEntry(
-                    (_app.IsOverlayMode ? "✓ " : string.Empty) + "Modo overlay",
-                    delegate { _app.SetOverlayModeFromMenu(!_app.IsOverlayMode); }
-                ));
+                entries.Add(MenuEntry.Separator());
+                entries.Add(new MenuEntry("Ocultar paleta", delegate { _app.HideWindow(); }));
             }
             ShowMenu(anchor, entries);
         }
@@ -814,7 +813,7 @@ namespace CopyMaster
             }
 
             double baseHeight = Math.Max(_app.WindowBounds.Height, 300);
-            double cardHeight = Math.Max(140, Math.Min(252, baseHeight - 108));
+            double cardHeight = Math.Max(140, Math.Min(252, baseHeight - 124));
             for (int i = 0; i < visible.Count; i++)
             {
                 FrameworkElement card = BuildClipCard(visible[i], cardHeight);
@@ -834,7 +833,6 @@ namespace CopyMaster
         {
             bool choose = _app.IsChooseMode;
             bool selected = choose && _app.IsSelected(clip.Id);
-            bool overlay = _app.IsOverlayMode;
             ClipCard card = new ClipCard();
             card.Width = 144;
             card.Height = cardHeight;
@@ -870,7 +868,7 @@ namespace CopyMaster
 
             string actionLabel = choose
                 ? (selected ? "Quitar del orden de pegado" : "Añadir al orden de pegado")
-                : (overlay ? "Pegar este fragmento" : "Copiar este fragmento al portapapeles");
+                : "Pegar este fragmento";
             card.ToolTip = actionLabel;
             AutomationProperties.SetName(card,
                 (clip.IsImage ? "Imagen" : "Texto") + ": " +
@@ -912,8 +910,27 @@ namespace CopyMaster
                 top.Children.Add(badge);
             }
             Border deleteControl = null;
+            Button copyControl = null;
             if (!_app.IsPasting)
             {
+                if (!choose)
+                {
+                    Button copy = UiKit.GhostButton("C", "AccentBrush");
+                    copy.Width = 18;
+                    copy.Height = 18;
+                    copy.Padding = new Thickness(0);
+                    copy.FontSize = 9;
+                    copy.FontWeight = FontWeights.Bold;
+                    copy.HorizontalAlignment = HorizontalAlignment.Right;
+                    copy.VerticalAlignment = VerticalAlignment.Center;
+                    copy.Margin = new Thickness(0, 0, 25, 0);
+                    copy.Opacity = 0;
+                    copy.ToolTip = "Copiar sin pegar (Ctrl+clic)";
+                    AutomationProperties.SetName(copy, "Copiar fragmento sin pegar");
+                    copy.Click += delegate { _app.CopyClipToClipboard(clip.Id); };
+                    top.Children.Add(copy);
+                    copyControl = copy;
+                }
                 Border delete = new Border();
                 delete.Width = 18;
                 delete.Height = 18;
@@ -998,6 +1015,11 @@ namespace CopyMaster
             card.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
                 if (e.Handled) return;
+                if (!_app.IsChooseMode && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+                {
+                    _app.CopyClipToClipboard(clip.Id);
+                    return;
+                }
                 card.Invoke();
             };
             card.KeyDown += delegate(object sender, KeyEventArgs e)
@@ -1012,6 +1034,13 @@ namespace CopyMaster
                 card.MouseLeave += delegate { if (!card.IsKeyboardFocusWithin) deleteControl.Opacity = 0; };
                 card.GotKeyboardFocus += delegate { deleteControl.Opacity = 1; };
                 card.LostKeyboardFocus += delegate { deleteControl.Opacity = 0; };
+            }
+            if (copyControl != null)
+            {
+                card.MouseEnter += delegate { copyControl.Opacity = 1; };
+                card.MouseLeave += delegate { if (!card.IsKeyboardFocusWithin) copyControl.Opacity = 0; };
+                card.GotKeyboardFocus += delegate { copyControl.Opacity = 1; };
+                card.LostKeyboardFocus += delegate { copyControl.Opacity = 0; };
             }
             return card;
         }
@@ -1032,7 +1061,7 @@ namespace CopyMaster
 
         private void RefreshFooter()
         {
-            bool visible = _app.IsExpanded || _app.IsOverlayMode;
+            bool visible = _app.IsExpanded;
             _footer.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (!visible)
             {
@@ -1082,17 +1111,13 @@ namespace CopyMaster
             }
             else
             {
-                if (_app.IsOverlayMode)
+                if (!string.IsNullOrWhiteSpace(_app.SearchText) && visibleClips.Count != _app.Clips.Count)
                 {
-                    message.Text = "Haz clic en un fragmento para pegarlo en la aplicación de destino.";
-                }
-                else if (!string.IsNullOrWhiteSpace(_app.SearchText) && visibleClips.Count != _app.Clips.Count)
-                {
-                    message.Text = visibleClips.Count + " visibles de " + _app.Clips.Count + " en el historial.";
+                    message.Text = "Clic para pegar · " + visibleClips.Count + " visibles de " + _app.Clips.Count + ".";
                 }
                 else
                 {
-                    message.Text = "Clic en un fragmento para copiarlo · " + _app.Clips.Count + " en el historial.";
+                    message.Text = "Clic para pegar en la última aplicación · Ctrl+clic para copiar.";
                 }
                 if (visibleClips.Count > 0 && !_app.IsPasting)
                 {
@@ -1218,14 +1243,7 @@ namespace CopyMaster
                 {
                     _app.SetChooseMode(false);
                 }
-                else if (_app.IsOverlayMode)
-                {
-                    _app.HideWindow();
-                }
-                else if (_app.IsExpanded)
-                {
-                    _app.CollapseBar();
-                }
+                else if (IsVisible) _app.HideWindow();
                 e.Handled = true;
                 return;
             }

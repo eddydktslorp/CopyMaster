@@ -26,7 +26,6 @@ namespace CopyMaster
         private HotkeySpec _hotkey;
         private IntPtr _lastExternalWindow = IntPtr.Zero;
         private bool _hotkeyRegistered;
-        private bool _overlayActive;
         private bool _expanded;
         private bool _chooseMode;
         private bool _settingsOpen;
@@ -40,7 +39,6 @@ namespace CopyMaster
         public WindowBoundsModel WindowBounds { get { return _store.WindowBounds; } }
         public string SearchText { get { return _search; } }
         public bool IsExpanded { get { return _expanded; } }
-        public bool IsOverlayMode { get { return _overlayActive; } }
         public bool IsSettingsOpen { get { return _settingsOpen; } }
         public bool IsChooseMode { get { return _chooseMode; } }
         public bool IsPasting { get { return _isPasting; } }
@@ -53,7 +51,7 @@ namespace CopyMaster
             get
             {
                 if (_settingsOpen) return WindowMode.Settings;
-                if (_expanded || _overlayActive) return WindowMode.Expanded;
+                if (_expanded) return WindowMode.Expanded;
                 return WindowMode.Collapsed;
             }
         }
@@ -104,6 +102,7 @@ namespace CopyMaster
             if (!_startHidden)
             {
                 _expanded = true;
+                _window.Topmost = true;
                 _window.ApplyMode();
                 _window.Show();
                 _window.Activate();
@@ -219,7 +218,7 @@ namespace CopyMaster
 
         public void ToggleOverlayFromHotkey()
         {
-            if (_window.IsVisible && _overlayActive)
+            if (_window.IsVisible)
             {
                 HideWindow();
                 return;
@@ -228,7 +227,6 @@ namespace CopyMaster
             TrackExternalForeground();
             if (!_window.IsVisible) _window.Show();
             if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
-            _overlayActive = true;
             _expanded = true;
             _settingsOpen = false;
             _window.Topmost = true;
@@ -240,10 +238,9 @@ namespace CopyMaster
         public void ShowHistory()
         {
             if (_isPasting) return;
-            _overlayActive = false;
             _expanded = true;
             _settingsOpen = false;
-            _window.Topmost = false;
+            _window.Topmost = true;
             if (!_window.IsVisible) _window.Show();
             if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
             _window.ApplyMode();
@@ -254,10 +251,9 @@ namespace CopyMaster
         public void OpenSettings()
         {
             if (_isPasting) return;
-            _overlayActive = false;
             _expanded = true;
             _settingsOpen = true;
-            _window.Topmost = false;
+            _window.Topmost = true;
             if (!_window.IsVisible) _window.Show();
             _window.ApplyMode();
             _window.Activate();
@@ -276,6 +272,7 @@ namespace CopyMaster
         {
             if (_isPasting) return;
             _expanded = true;
+            _window.Topmost = true;
             _window.ApplyMode();
             _window.RefreshState();
         }
@@ -284,9 +281,8 @@ namespace CopyMaster
         {
             if (_isPasting) return;
             _expanded = false;
-            _overlayActive = false;
             _settingsOpen = false;
-            _window.Topmost = false;
+            _window.Topmost = true;
             _window.ApplyMode();
             _window.RefreshState();
         }
@@ -297,19 +293,9 @@ namespace CopyMaster
             else ExpandBar();
         }
 
-        public void SetOverlayModeFromMenu(bool enabled)
-        {
-            _overlayActive = enabled;
-            if (enabled) _expanded = true;
-            _window.Topmost = enabled;
-            _window.ApplyMode();
-            _window.RefreshState();
-        }
-
         public void HideWindow()
         {
             if (_isPasting) return;
-            _overlayActive = false;
             _expanded = false;
             _settingsOpen = false;
             _window.Topmost = false;
@@ -319,7 +305,6 @@ namespace CopyMaster
 
         public void HideToTrayFromClose()
         {
-            _overlayActive = false;
             _expanded = false;
             _settingsOpen = false;
             _window.Topmost = false;
@@ -399,14 +384,7 @@ namespace CopyMaster
                 ToggleSelected(id);
                 return;
             }
-            if (_overlayActive)
-            {
-                await PasteClipsAsync(new List<ClipModel> { FindClip(id) });
-            }
-            else
-            {
-                CopyClipToClipboard(id);
-            }
+            await PasteClipsAsync(new List<ClipModel> { FindClip(id) });
         }
 
         private ClipModel FindClip(string id)
@@ -508,12 +486,8 @@ namespace CopyMaster
             string error = null;
             try
             {
-                _overlayActive = false;
-                _expanded = false;
-                _settingsOpen = false;
-                _window.Topmost = false;
-                _window.Hide();
-                await Task.Delay(140);
+                // La paleta permanece visible y encima; solo se devuelve el foco a la app de destino.
+                await Task.Delay(70);
 
                 if (!PlatformService.FocusWindow(_lastExternalWindow))
                 {
@@ -556,12 +530,6 @@ namespace CopyMaster
                 _isPasting = false;
                 if (error != null)
                 {
-                    _overlayActive = true;
-                    _expanded = true;
-                    _window.Topmost = true;
-                    _window.Show();
-                    _window.ApplyMode();
-                    _window.Activate();
                     _window.RefreshState();
                     _window.ShowToast(error, "error");
                 }

@@ -117,7 +117,7 @@ namespace CopyMaster
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             TextBlock note = UiKit.Text("El historial y los ajustes se guardan solo en este equipo.", 9, "TextSecondary");
-            TextBlock author = UiKit.Text("CopyMaster 2.0.0 · por eddydktslorp", 9, "TextSecondary", true);
+            TextBlock author = UiKit.Text("CopyMaster 2.1.0 · por eddydktslorp", 9, "TextSecondary", true);
             author.Margin = new Thickness(10, 0, 0, 0);
             Grid.SetColumn(author, 1);
             footerGrid.Children.Add(note);

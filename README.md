@@ -1,4 +1,4 @@
-# CopyMaster 2.0 — nativo
+# CopyMaster 2.1 — nativo
 
 **Portapapeles multiposición para Windows.** Copia fragmentos de cualquier
 cantidad de aplicaciones, elige en qué orden usarlos y pégalos uno tras otro
@@ -36,14 +36,16 @@ esas dependencias, por lo que fue la opción más estable y compatible.
 - Captura texto e imágenes de forma automática mientras está abierto.
 - Conserva los últimos **100 fragmentos** de forma persistente entre reinicios.
 - Evita duplicados: volver a copiar algo lo mueve al inicio del historial.
-- Abre un overlay con `Alt + V` (atajo configurable y persistente).
-- Permite **copiar** un fragmento recuperado o **pegarlo** en la aplicación de destino.
+- Muestra una **paleta flotante siempre encima** con `Alt + V` (atajo configurable y persistente).
+- Al hacer clic en una tarjeta, **pega directamente** en la última aplicación externa
+  (Word, navegador, editor, etc.). `Ctrl+clic` o el botón `C` copian sin pegar.
 - Incluye **Modo elegir** para seleccionar varios fragmentos en un orden concreto.
   Las tarjetas muestran el número de orden.
 - **Pegado secuencial real:** enfoca la última aplicación externa, escribe cada
   fragmento con `Ctrl+V` global y respeta el orden de selección.
 - Separadores opcionales de espacio, salto de línea o ambos entre fragmentos.
 - **Buscador instantáneo** en el historial de textos.
+- **Scroll horizontal** con rueda del ratón, barra de desplazamiento y gesto táctil.
 - **Pausar captura** desde el menú Editar o la bandeja, para evitar guardar
   contenido temporal.
 - Temas (Oscuro, Claro, Medianoche, Rosa), color de acento, opacidad y estilo de fondo.
@@ -53,17 +55,20 @@ esas dependencias, por lo que fue la opción más estable y compatible.
 ## Uso rápido
 
 1. Copia uno o varios textos o imágenes con normalidad.
-2. Haz clic en el campo donde quieres escribir y pulsa `Alt + V`.
-3. **Un solo fragmento:** con el overlay abierto, haz clic en la tarjeta y se
-   pegará en la aplicación de destino.
+2. Si la paleta no está visible, pulsa `Alt + V`. Haz clic en el campo de Word,
+   el navegador o la aplicación donde quieras escribir para colocar el cursor.
+3. **Un solo fragmento:** haz clic en la tarjeta y se pegará automáticamente en
+   esa aplicación. La paleta sigue visible encima para el siguiente clic.
    **Varios fragmentos:** pulsa **Elegir varios**, selecciónalos en el orden final
    y pulsa **Pegar**.
-4. CopyMaster oculta el overlay, enfoca de nuevo la aplicación anterior y envía
-   `Ctrl+V` por cada fragmento de la cola.
-5. Vuelve a pulsar el atajo o `Esc` para cerrar el overlay.
+4. CopyMaster devuelve el foco a la aplicación de destino y envía `Ctrl+V` por
+   cada fragmento de la cola. La paleta no desaparece.
+5. Vuelve a pulsar el atajo para ocultarla o mostrarla; `Esc` también la oculta.
 
-Si abres la barra desde la bandeja, un clic normal **copia** el fragmento al
-portapapeles; no lo pega en otra ventana. En el modo overlay el clic pega.
+La paleta permanece por encima de Word y de las demás ventanas mientras está
+abierta. Puedes hacer clic libremente en el documento y después en una tarjeta.
+Para **copiar sin pegar**, usa `Ctrl+clic` en la tarjeta o el botón `C` que aparece
+al pasar el ratón. También puedes ocultarla desde la bandeja o con `Alt+V`.
 
 ### Elegir varios y pegar en secuencia
 
@@ -72,9 +77,9 @@ portapapeles; no lo pega en otra ventana. En el modo overlay el clic pega.
 - Volver a hacer clic en una tarjeta seleccionada la quita de la cola.
 - Si un fragmento ya no existe, se avisa y no se inicia el pegado.
 - Los separadores se insertan **solo entre elementos**, nunca al final.
-- Para pegar en otra ventana, la aplicación de destino debe ser la última
-  ventana externa enfocada antes de abrir el overlay. La forma recomendada es
-  pulsar el atajo global desde el campo de destino.
+- La aplicación de destino es la última ventana externa enfocada. Si haces clic
+  en Word antes de pulsar una tarjeta, Word es el destino; no hace falta activar
+  ningún “modo overlay” aparte.
 - Windows no permite que una aplicación normal envíe entrada a ventanas
   ejecutadas como administrador. En ese caso hay que ejecutar CopyMaster con el
   mismo nivel de permisos.
@@ -84,9 +89,9 @@ portapapeles; no lo pega en otra ventana. En el modo overlay el clic pega.
 Los artefactos de la versión actual se publican en la sección **Releases** del
 repositorio. En esta copia local están en `release/`:
 
-- **`CopyMaster-Portable-2.0.0-x64.exe`**: ejecutable portable de un solo archivo.
+- **`CopyMaster-Portable-2.1.0-x64.exe`**: ejecutable portable de un solo archivo.
   No requiere instalación.
-- **`CopyMaster-Setup-2.0.0-x64.exe`**: instalador NSIS por usuario.
+- **`CopyMaster-Setup-2.1.0-x64.exe`**: instalador NSIS por usuario.
 - **`SHA256SUMS.txt`**: hashes SHA-256 de ambos ejecutables.
 
 Requisitos: **Windows 10/11 x64** con **.NET Framework 4.8** (incluido de serie
@@ -129,7 +134,7 @@ No hay `npm`, `node_modules` ni bundler. Se usa el compilador de C# incluido en
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test-native.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build-native.ps1
-powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.0.0
+powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.1.0
 ```
 
 `test-native.ps1` compila y ejecuta las pruebas de persistencia, migración y atajos.
@@ -164,10 +169,12 @@ Decisiones importantes:
   PNG en `media/`. El formato sigue siendo compatible con los datos de CopyMaster 1.0.
 - El historial se limita a 100 elementos y elimina los archivos de imagen
   asociados cuando se borra o se supera el límite.
-- La cola de pegado se construye antes de ocultar la ventana; cada operación
+- La cola de pegado se construye mientras la paleta sigue visible; cada operación
   escribe el portapapeles y llama a `SendInput` con la estructura nativa `INPUT`.
 - El foco se fuerza con `AttachThreadInput` + `SetForegroundWindow`, la técnica
   que Windows permite a un proceso de usuario para activar su ventana de destino.
+- La paleta es una ventana `Topmost` que no se oculta al cambiar de aplicación.
+  Tras pegar, el foco vuelve al destino y la paleta permanece disponible.
 - Las escrituras de CopyMaster se marcan en el observador para que no se
   recapturen como contenido nuevo.
 - El inicio con Windows es por usuario y no requiere administrador.
@@ -190,8 +197,8 @@ trabajo `.github/workflows/build.yml`.
 3. Para publicar una versión:
 
    ```bash
-   git tag v2.0.0
-   git push origin v2.0.0
+   git tag v2.1.0
+   git push origin v2.1.0
    ```
 
 El flujo instala NSIS, ejecuta las pruebas nativas, empaqueta ambos ejecutables,
