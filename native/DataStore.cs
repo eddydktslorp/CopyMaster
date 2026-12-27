@@ -65,6 +65,10 @@ namespace CopyMaster
             if (State.WindowBounds == null) State.WindowBounds = new WindowBoundsModel();
             if (State.Clips == null) State.Clips = new List<ClipModel>();
 
+            if (State.UiRevision < 2)
+            {
+                MigrateToCompactDefaults();
+            }
             NormalizeSettings();
             NormalizeWindow();
             NormalizeClips();
@@ -87,12 +91,19 @@ namespace CopyMaster
         public void NormalizeWindow()
         {
             WindowBoundsModel w = State.WindowBounds;
-            if (double.IsNaN(w.Width) || double.IsInfinity(w.Width)) w.Width = 640;
-            if (double.IsNaN(w.Height) || double.IsInfinity(w.Height)) w.Height = 72;
-            w.Width = Math.Max(520, Math.Min(1200, w.Width));
+            if (double.IsNaN(w.Width) || double.IsInfinity(w.Width)) w.Width = 600;
+            if (double.IsNaN(w.Height) || double.IsInfinity(w.Height)) w.Height = 64;
+            w.Width = Math.Max(500, Math.Min(1200, w.Width));
             w.Height = Math.Max(64, Math.Min(360, w.Height));
             if (w.X.HasValue && (w.X.Value < -10000 || w.X.Value > 100000)) w.X = null;
             if (w.Y.HasValue && (w.Y.Value < -10000 || w.Y.Value > 100000)) w.Y = null;
+        }
+
+        private void MigrateToCompactDefaults()
+        {
+            if (Math.Abs(State.WindowBounds.Width - 640) < 0.1) State.WindowBounds.Width = 600;
+            if (Math.Abs(State.WindowBounds.Height - 72) < 0.1) State.WindowBounds.Height = 64;
+            State.UiRevision = 2;
         }
 
         private void NormalizeClips()

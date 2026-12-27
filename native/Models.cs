@@ -25,8 +25,8 @@ namespace CopyMaster
     {
         [DataMember(Name = "x")] public int? X;
         [DataMember(Name = "y")] public int? Y;
-        [DataMember(Name = "width")] public double Width = 640;
-        [DataMember(Name = "height")] public double Height = 72;
+        [DataMember(Name = "width")] public double Width = 600;
+        [DataMember(Name = "height")] public double Height = 64;
     }
 
     [DataContract]
@@ -54,6 +54,7 @@ namespace CopyMaster
     public sealed class StoreModel
     {
         [DataMember(Name = "version")] public int Version = 1;
+        [DataMember(Name = "uiRevision")] public int UiRevision = 2;
         [DataMember(Name = "settings")] public SettingsModel Settings = new SettingsModel();
         [DataMember(Name = "windowBounds")] public WindowBoundsModel WindowBounds = new WindowBoundsModel();
         [DataMember(Name = "clips")] public List<ClipModel> Clips = new List<ClipModel>();

@@ -58,6 +58,10 @@ namespace CopyMaster
         private bool _forceClose;
         private string _queuedToast;
         private string _queuedTone;
+        private const double ExpandedHeight = 232;
+        private const double SettingsWidth = 700;
+        private const double SettingsHeight = 680;
+        private const double CardWidth = 108;
 
         private static readonly SolidColorBrush DeleteNormal = Frozen(Color.FromArgb(214, 220, 38, 38));
         private static readonly SolidColorBrush DeleteHover = Frozen(Color.FromRgb(239, 68, 68));
@@ -183,6 +187,7 @@ namespace CopyMaster
             Closing += OnClosing;
             LocationChanged += OnLocationChanged;
             SizeChanged += OnSizeChanged;
+            PreviewMouseWheel += OnWindowMouseWheel;
         }
 
         private static SolidColorBrush Frozen(Color color)
@@ -200,6 +205,14 @@ namespace CopyMaster
         public void SetWindowOpacity(double value)
         {
             Opacity = Math.Max(0.84, Math.Min(1.0, value));
+        }
+
+        public void EnsureTopmost()
+        {
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero) return;
+            // HWND_TOPMOST con SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE.
+            NativeMethods.SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, 0x0013);
         }
 
         public void ForceClose()
@@ -251,7 +264,7 @@ namespace CopyMaster
         {
             if (!_loaded || _applyingMode || _resizing || _app.Mode == WindowMode.Settings || WindowState != WindowState.Normal)
                 return;
-            if (e.WidthChanged && ActualWidth >= 520 && ActualWidth <= 1200)
+            if (e.WidthChanged && ActualWidth >= 500 && ActualWidth <= 1200)
             {
                 _app.WindowBounds.Width = ActualWidth;
             }
@@ -286,7 +299,7 @@ namespace CopyMaster
             try
             {
                 Rect workArea = SystemParameters.WorkArea;
-                double baseWidth = Clamp(_app.WindowBounds.Width, 520, Math.Min(1200, workArea.Width));
+                double baseWidth = Clamp(_app.WindowBounds.Width, 500, Math.Min(1200, workArea.Width));
                 double baseHeight = Clamp(_app.WindowBounds.Height, 64, Math.Min(360, workArea.Height));
                 if (!_hasNormalPosition)
                 {
@@ -309,8 +322,8 @@ namespace CopyMaster
 
                 if (mode == WindowMode.Settings)
                 {
-                    targetWidth = Math.Min(Math.Max(baseWidth, 700), workArea.Width);
-                    targetHeight = Math.Min(Math.Max(baseHeight, 680), workArea.Height);
+                    targetWidth = Math.Min(Math.Max(baseWidth, SettingsWidth), workArea.Width);
+                    targetHeight = Math.Min(Math.Max(baseHeight, SettingsHeight), workArea.Height);
                     targetLeft = Clamp(_normalLeft - (targetWidth - baseWidth) / 2.0,
                         workArea.Left, workArea.Left + Math.Max(0, workArea.Width - targetWidth));
                     targetTop = Clamp(_normalTop, workArea.Top, workArea.Top + Math.Max(0, workArea.Height - targetHeight));
@@ -321,10 +334,10 @@ namespace CopyMaster
                 }
                 else if (mode == WindowMode.Expanded)
                 {
-                    targetHeight = Math.Min(Math.Max(baseHeight, 300), workArea.Height);
+                    targetHeight = Math.Min(Math.Max(baseHeight, ExpandedHeight), workArea.Height);
                     targetLeft = Clamp(_normalLeft, workArea.Left, workArea.Left + Math.Max(0, workArea.Width - baseWidth));
                     targetTop = Clamp(_normalTop, workArea.Top, workArea.Top + Math.Max(0, workArea.Height - targetHeight));
-                    MinWidth = 520;
+                    MinWidth = 500;
                     MaxWidth = maxWidth;
                     MinHeight = targetHeight;
                     MaxHeight = targetHeight;
@@ -333,7 +346,7 @@ namespace CopyMaster
                 {
                     targetLeft = Clamp(_normalLeft, workArea.Left, workArea.Left + Math.Max(0, workArea.Width - baseWidth));
                     targetTop = Clamp(_normalTop, workArea.Top, workArea.Top + Math.Max(0, workArea.Height - baseHeight));
-                    MinWidth = 520;
+                    MinWidth = 500;
                     MaxWidth = maxWidth;
                     MinHeight = 64;
                     MaxHeight = Math.Min(360, workArea.Height);
@@ -432,7 +445,7 @@ namespace CopyMaster
             grid.Children.Add(spacer);
 
             _searchContainer = new Border();
-            _searchContainer.Width = 164;
+            _searchContainer.Width = 136;
             _searchContainer.Height = 24;
             _searchContainer.CornerRadius = new CornerRadius(8);
             _searchContainer.BorderThickness = new Thickness(1);
@@ -538,10 +551,9 @@ namespace CopyMaster
             _clipScroll.CanContentScroll = false;
             _clipScroll.Focusable = false;
             _clipScroll.PanningMode = PanningMode.HorizontalOnly;
-            _clipScroll.PreviewMouseWheel += OnClipWheel;
             _clipPanel = new StackPanel();
             _clipPanel.Orientation = Orientation.Horizontal;
-            _clipPanel.Margin = new Thickness(12, 10, 12, 8);
+            _clipPanel.Margin = new Thickness(10, 6, 10, 4);
             _clipPanel.VerticalAlignment = VerticalAlignment.Top;
             _clipScroll.Content = _clipPanel;
             body.Children.Add(_clipScroll);
@@ -567,8 +579,10 @@ namespace CopyMaster
             _root.Children.Add(body);
         }
 
-        private void OnClipWheel(object sender, MouseWheelEventArgs e)
+        private void OnWindowMouseWheel(object sender, MouseWheelEventArgs e)
         {
+            if (_app.IsSettingsOpen || _confirmHost.Visibility == Visibility.Visible || !_app.IsExpanded) return;
+            if (_clipScroll.ScrollableWidth <= 0) return;
             double next = _clipScroll.HorizontalOffset - e.Delta;
             _clipScroll.ScrollToHorizontalOffset(next);
             e.Handled = true;
@@ -772,6 +786,11 @@ namespace CopyMaster
         public void RefreshState()
         {
             ApplyMode();
+            if (IsVisible)
+            {
+                Topmost = true;
+                EnsureTopmost();
+            }
             UpdateHeaderState();
             _settingsHost.Visibility = _app.IsSettingsOpen ? Visibility.Visible : Visibility.Collapsed;
             _resizeRow.Visibility = _app.Mode == WindowMode.Collapsed ? Visibility.Visible : Visibility.Collapsed;
@@ -812,12 +831,12 @@ namespace CopyMaster
                 return;
             }
 
-            double baseHeight = Math.Max(_app.WindowBounds.Height, 300);
-            double cardHeight = Math.Max(140, Math.Min(252, baseHeight - 124));
+            double baseHeight = Math.Max(_app.WindowBounds.Height, ExpandedHeight);
+            double cardHeight = Math.Max(120, Math.Min(252, baseHeight - 108));
             for (int i = 0; i < visible.Count; i++)
             {
                 FrameworkElement card = BuildClipCard(visible[i], cardHeight);
-                if (i < visible.Count - 1) card.Margin = new Thickness(0, 0, 8, 0);
+                if (i < visible.Count - 1) card.Margin = new Thickness(0, 0, 6, 0);
                 _clipPanel.Children.Add(card);
             }
         }
@@ -834,9 +853,9 @@ namespace CopyMaster
             bool choose = _app.IsChooseMode;
             bool selected = choose && _app.IsSelected(clip.Id);
             ClipCard card = new ClipCard();
-            card.Width = 144;
+            card.Width = CardWidth;
             card.Height = cardHeight;
-            card.CornerRadius = new CornerRadius(12);
+            card.CornerRadius = new CornerRadius(10);
             card.BorderThickness = new Thickness(1);
             card.ClipToBounds = true;
             card.Cursor = Cursors.Hand;
@@ -875,34 +894,34 @@ namespace CopyMaster
                 (clip.IsImage ? "captura" : clip.Preview) + ". " + actionLabel);
 
             Grid cardGrid = new Grid();
-            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
             cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(25) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(21) });
 
             Grid top = new Grid();
             if (choose)
             {
                 Border badge = new Border();
-                badge.Width = 20;
-                badge.Height = 20;
-                badge.CornerRadius = new CornerRadius(10);
+                badge.Width = 16;
+                badge.Height = 16;
+                badge.CornerRadius = new CornerRadius(8);
                 badge.BorderThickness = new Thickness(1);
                 badge.HorizontalAlignment = HorizontalAlignment.Left;
                 badge.VerticalAlignment = VerticalAlignment.Center;
-                badge.Margin = new Thickness(6, 0, 0, 0);
+                badge.Margin = new Thickness(4, 0, 0, 0);
                 TextBlock badgeText;
                 if (selected)
                 {
                     badge.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
                     badge.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
-                    badgeText = UiKit.TextBlock((_app.SelectionOrder(clip.Id) + 1).ToString(), 10,
+                    badgeText = UiKit.TextBlock((_app.SelectionOrder(clip.Id) + 1).ToString(), 8.5,
                         "AccentForeground", FontWeights.Bold, false);
                 }
                 else
                 {
                     badge.SetResourceReference(Border.BackgroundProperty, "ControlBg");
                     badge.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
-                    badgeText = UiKit.TextBlock("+", 11, "TextSecondary", FontWeights.SemiBold, false);
+                    badgeText = UiKit.TextBlock("+", 10, "TextSecondary", FontWeights.SemiBold, false);
                 }
                 badgeText.HorizontalAlignment = HorizontalAlignment.Center;
                 badgeText.VerticalAlignment = VerticalAlignment.Center;
@@ -910,39 +929,20 @@ namespace CopyMaster
                 top.Children.Add(badge);
             }
             Border deleteControl = null;
-            Button copyControl = null;
             if (!_app.IsPasting)
             {
-                if (!choose)
-                {
-                    Button copy = UiKit.GhostButton("C", "AccentBrush");
-                    copy.Width = 18;
-                    copy.Height = 18;
-                    copy.Padding = new Thickness(0);
-                    copy.FontSize = 9;
-                    copy.FontWeight = FontWeights.Bold;
-                    copy.HorizontalAlignment = HorizontalAlignment.Right;
-                    copy.VerticalAlignment = VerticalAlignment.Center;
-                    copy.Margin = new Thickness(0, 0, 25, 0);
-                    copy.Opacity = 0;
-                    copy.ToolTip = "Copiar sin pegar (Ctrl+clic)";
-                    AutomationProperties.SetName(copy, "Copiar fragmento sin pegar");
-                    copy.Click += delegate { _app.CopyClipToClipboard(clip.Id); };
-                    top.Children.Add(copy);
-                    copyControl = copy;
-                }
                 Border delete = new Border();
-                delete.Width = 18;
-                delete.Height = 18;
-                delete.CornerRadius = new CornerRadius(9);
+                delete.Width = 16;
+                delete.Height = 16;
+                delete.CornerRadius = new CornerRadius(8);
                 delete.Background = DeleteNormal;
                 delete.HorizontalAlignment = HorizontalAlignment.Right;
                 delete.VerticalAlignment = VerticalAlignment.Center;
-                delete.Margin = new Thickness(0, 0, 4, 0);
+                delete.Margin = new Thickness(0, 0, 3, 0);
                 delete.Cursor = Cursors.Hand;
                 delete.ToolTip = "Eliminar fragmento";
                 delete.Opacity = 0;
-                TextBlock x = UiKit.TextBlock("×", 11, "OnStatusText", FontWeights.Bold, false);
+                TextBlock x = UiKit.TextBlock("×", 9, "OnStatusText", FontWeights.Bold, false);
                 x.HorizontalAlignment = HorizontalAlignment.Center;
                 x.VerticalAlignment = VerticalAlignment.Center;
                 delete.Child = x;
@@ -964,11 +964,11 @@ namespace CopyMaster
                 Border imageHost = new Border();
                 imageHost.ClipToBounds = true;
                 imageHost.Background = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0));
-                imageHost.Margin = new Thickness(7, 0, 7, 6);
+                imageHost.Margin = new Thickness(5, 0, 5, 4);
                 Image image = new Image();
                 image.Source = clip.ImageSource;
                 image.Stretch = Stretch.Uniform;
-                image.Margin = new Thickness(3);
+                image.Margin = new Thickness(2);
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
                 imageHost.Child = image;
                 Grid.SetRow(imageHost, 1);
@@ -976,11 +976,11 @@ namespace CopyMaster
             }
             else
             {
-                TextBlock preview = UiKit.TextBlock(clip.Preview, 11, "TextPrimary", FontWeights.Normal, true);
+                TextBlock preview = UiKit.TextBlock(clip.Preview, 10, "TextPrimary", FontWeights.Normal, true);
                 preview.TextTrimming = TextTrimming.CharacterEllipsis;
-                preview.LineHeight = 16;
-                preview.Margin = new Thickness(10, 0, 10, 5);
-                preview.MaxHeight = Math.Max(60, cardHeight - 68);
+                preview.LineHeight = 14;
+                preview.Margin = new Thickness(7, 0, 7, 3);
+                preview.MaxHeight = Math.Max(50, cardHeight - 58);
                 preview.VerticalAlignment = VerticalAlignment.Top;
                 Grid.SetRow(preview, 1);
                 cardGrid.Children.Add(preview);
@@ -989,16 +989,16 @@ namespace CopyMaster
             Border footer = new Border();
             footer.BorderThickness = new Thickness(0, 1, 0, 0);
             footer.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
-            footer.Padding = new Thickness(7, 3, 7, 3);
+            footer.Padding = new Thickness(5, 2, 5, 2);
             Grid footerGrid = new Grid();
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            TextBlock time = UiKit.Text(FormatTime(clip.Timestamp), 9, "TextSecondary");
+            TextBlock time = UiKit.Text(FormatTime(clip.Timestamp), 8, "TextSecondary");
             time.VerticalAlignment = VerticalAlignment.Center;
             footerGrid.Children.Add(time);
             Border typeBadge = UiKit.Border(
-                UiKit.TextBlock(clip.IsImage ? "IMG" : "TXT", 8, "AccentForeground", FontWeights.SemiBold, false),
-                "AccentBrush", null, 7, new Thickness(6, 1, 6, 1)
+                UiKit.TextBlock(clip.IsImage ? "IMG" : "TXT", 7, "AccentForeground", FontWeights.SemiBold, false),
+                "AccentBrush", null, 6, new Thickness(4, 1, 4, 1)
             );
             typeBadge.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(typeBadge, 1);
@@ -1034,13 +1034,6 @@ namespace CopyMaster
                 card.MouseLeave += delegate { if (!card.IsKeyboardFocusWithin) deleteControl.Opacity = 0; };
                 card.GotKeyboardFocus += delegate { deleteControl.Opacity = 1; };
                 card.LostKeyboardFocus += delegate { deleteControl.Opacity = 0; };
-            }
-            if (copyControl != null)
-            {
-                card.MouseEnter += delegate { copyControl.Opacity = 1; };
-                card.MouseLeave += delegate { if (!card.IsKeyboardFocusWithin) copyControl.Opacity = 0; };
-                card.GotKeyboardFocus += delegate { copyControl.Opacity = 1; };
-                card.LostKeyboardFocus += delegate { copyControl.Opacity = 0; };
             }
             return card;
         }

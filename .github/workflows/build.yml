@@ -28,7 +28,7 @@ jobs:
         shell: powershell
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '2.1.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '2.2.0' }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version $version
 
       - name: Upload Windows executables

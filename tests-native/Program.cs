@@ -140,6 +140,7 @@ internal static class NativeTests
         Assert(store.Settings.BackgroundStyle == "hud", "fondo antiguo");
         Assert(store.Settings.PasteSpacing, "separador antiguo");
         Assert(store.Clips.Count == 1 && store.Clips[0].Content == "texto antiguo", "clip antiguo");
-        Assert(store.WindowBounds.Width == 640, "ventana antigua");
+        Assert(store.WindowBounds.Width == 600 && store.WindowBounds.Height == 64, "ventana compacta migrada");
+        Assert(store.State.UiRevision == 2, "revisión de interfaz migrada");
     }
 }

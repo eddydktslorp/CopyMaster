@@ -1,4 +1,4 @@
-# CopyMaster 2.1 — nativo
+# CopyMaster 2.2 — nativo
 
 **Portapapeles multiposición para Windows.** Copia fragmentos de cualquier
 cantidad de aplicaciones, elige en qué orden usarlos y pégalos uno tras otro
@@ -37,8 +37,10 @@ esas dependencias, por lo que fue la opción más estable y compatible.
 - Conserva los últimos **100 fragmentos** de forma persistente entre reinicios.
 - Evita duplicados: volver a copiar algo lo mueve al inicio del historial.
 - Muestra una **paleta flotante siempre encima** con `Alt + V` (atajo configurable y persistente).
+- **Interfaz compacta**: tarjetas reducidas y ventana de 600×64 plegada / 600×232 desplegada,
+  con búsqueda, desplazamiento y acciones siempre accesibles.
 - Al hacer clic en una tarjeta, **pega directamente** en la última aplicación externa
-  (Word, navegador, editor, etc.). `Ctrl+clic` o el botón `C` copian sin pegar.
+  (Word, navegador, editor, etc.). `Ctrl+clic` copia sin pegar.
 - Incluye **Modo elegir** para seleccionar varios fragmentos en un orden concreto.
   Las tarjetas muestran el número de orden.
 - **Pegado secuencial real:** enfoca la última aplicación externa, escribe cada
@@ -61,14 +63,15 @@ esas dependencias, por lo que fue la opción más estable y compatible.
    esa aplicación. La paleta sigue visible encima para el siguiente clic.
    **Varios fragmentos:** pulsa **Elegir varios**, selecciónalos en el orden final
    y pulsa **Pegar**.
-4. CopyMaster devuelve el foco a la aplicación de destino y envía `Ctrl+V` por
-   cada fragmento de la cola. La paleta no desaparece.
+4. CopyMaster oculta la paleta un instante para devolver el foco a la aplicación
+   de destino y envía `Ctrl+V` por cada fragmento de la cola. La paleta vuelve a
+   aparecer encima al terminar.
 5. Vuelve a pulsar el atajo para ocultarla o mostrarla; `Esc` también la oculta.
 
 La paleta permanece por encima de Word y de las demás ventanas mientras está
 abierta. Puedes hacer clic libremente en el documento y después en una tarjeta.
-Para **copiar sin pegar**, usa `Ctrl+clic` en la tarjeta o el botón `C` que aparece
-al pasar el ratón. También puedes ocultarla desde la bandeja o con `Alt+V`.
+Para **copiar sin pegar**, usa `Ctrl+clic` en la tarjeta. También puedes ocultarla
+desde la bandeja o con `Alt+V`.
 
 ### Elegir varios y pegar en secuencia
 
@@ -89,9 +92,9 @@ al pasar el ratón. También puedes ocultarla desde la bandeja o con `Alt+V`.
 Los artefactos de la versión actual se publican en la sección **Releases** del
 repositorio. En esta copia local están en `release/`:
 
-- **`CopyMaster-Portable-2.1.0-x64.exe`**: ejecutable portable de un solo archivo.
+- **`CopyMaster-Portable-2.2.0-x64.exe`**: ejecutable portable de un solo archivo.
   No requiere instalación.
-- **`CopyMaster-Setup-2.1.0-x64.exe`**: instalador NSIS por usuario.
+- **`CopyMaster-Setup-2.2.0-x64.exe`**: instalador NSIS por usuario.
 - **`SHA256SUMS.txt`**: hashes SHA-256 de ambos ejecutables.
 
 Requisitos: **Windows 10/11 x64** con **.NET Framework 4.8** (incluido de serie
@@ -134,7 +137,7 @@ No hay `npm`, `node_modules` ni bundler. Se usa el compilador de C# incluido en
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test-native.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build-native.ps1
-powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.1.0
+powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.2.0
 ```
 
 `test-native.ps1` compila y ejecuta las pruebas de persistencia, migración y atajos.
@@ -197,8 +200,8 @@ trabajo `.github/workflows/build.yml`.
 3. Para publicar una versión:
 
    ```bash
-   git tag v2.1.0
-   git push origin v2.1.0
+   git tag v2.2.0
+   git push origin v2.2.0
    ```
 
 El flujo instala NSIS, ejecuta las pruebas nativas, empaqueta ambos ejecutables,

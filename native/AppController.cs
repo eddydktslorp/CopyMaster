@@ -470,28 +470,34 @@ namespace CopyMaster
             if (_isPasting) return;
             List<ClipModel> ordered = requested.Where(c => c != null).ToList();
             if (ordered.Count == 0) return;
-            if (!PlatformService.IsUsableWindow(_lastExternalWindow))
-            {
-                _window.ShowToast(
-                    "Abre CopyMaster con el atajo desde la aplicación de destino y vuelve a intentarlo.",
-                    "error"
-                );
-                return;
-            }
 
             _isPasting = true;
             _window.RefreshState();
             List<PasteOperation> plan = BuildPastePlan(ordered);
             int pastedClips = 0;
             string error = null;
+            bool wasVisible = _window.IsVisible;
             try
             {
-                // La paleta permanece visible y encima; solo se devuelve el foco a la app de destino.
-                await Task.Delay(70);
-
-                if (!PlatformService.FocusWindow(_lastExternalWindow))
+                // Ocultar un instante permite que Windows reactive la ventana que estaba detrás.
+                // Es más fiable que SetForegroundWindow cuando CopyMaster tiene el foco.
+                if (wasVisible)
                 {
-                    error = "Windows no permitió enfocar la aplicación de destino. Haz clic en ella y vuelve a abrir CopyMaster con el atajo.";
+                    _window.Hide();
+                    await Task.Delay(110);
+                }
+
+                IntPtr effectiveTarget = PlatformService.GetForegroundWindow();
+                if (effectiveTarget != IntPtr.Zero && effectiveTarget != _windowHandle
+                    && PlatformService.IsUsableWindow(effectiveTarget))
+                {
+                    _lastExternalWindow = effectiveTarget;
+                }
+
+                if (!PlatformService.IsUsableWindow(_lastExternalWindow)
+                    || !PlatformService.FocusWindow(_lastExternalWindow))
+                {
+                    error = "No se pudo enfocar la ventana de destino. Haz clic en el campo donde quieres pegar e inténtalo de nuevo.";
                 }
                 else
                 {
@@ -528,9 +534,19 @@ namespace CopyMaster
             finally
             {
                 _isPasting = false;
+                if (wasVisible && !_window.IsVisible)
+                {
+                    _window.Show();
+                    _window.Topmost = true;
+                    _window.ApplyMode();
+                    _window.RefreshState();
+                    if (PlatformService.IsUsableWindow(_lastExternalWindow))
+                    {
+                        PlatformService.FocusWindow(_lastExternalWindow);
+                    }
+                }
                 if (error != null)
                 {
-                    _window.RefreshState();
                     _window.ShowToast(error, "error");
                 }
                 else

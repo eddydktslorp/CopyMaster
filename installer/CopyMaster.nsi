@@ -2,16 +2,16 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "2.1.0"
+  !define APP_VERSION "2.2.0"
 !endif
 !ifndef APP_VERSION_QUAD
-  !define APP_VERSION_QUAD "2.1.0.0"
+  !define APP_VERSION_QUAD "2.2.0.0"
 !endif
 !ifndef SOURCE_EXE
   !define SOURCE_EXE "..\build\CopyMaster.exe"
 !endif
 !ifndef OUTPUT_SETUP
-  !define OUTPUT_SETUP "..\release\CopyMaster-Setup-2.1.0-x64.exe"
+  !define OUTPUT_SETUP "..\release\CopyMaster-Setup-2.2.0-x64.exe"
 !endif
 !ifndef ICON_PATH
   !define ICON_PATH "..\resources\icon.ico"
@@ -63,6 +63,8 @@ Section "CopyMaster" SecMain
   Pop $0
   nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-2.0.0-x64.exe /F'
   Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-2.1.0-x64.exe /F'
+  Pop $0
   Sleep 650
 
   SetOutPath "$INSTDIR"
@@ -94,6 +96,8 @@ Section "Uninstall"
   nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-${APP_VERSION}-x64.exe /F'
   Pop $0
   nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-2.0.0-x64.exe /F'
+  Pop $0
+  nsExec::ExecToLog '"$SYSDIR\taskkill.exe" /IM CopyMaster-Portable-2.1.0-x64.exe /F'
   Pop $0
   Sleep 500
 
