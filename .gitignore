@@ -1,21 +1,25 @@
-# Dependencias y artefactos de compilación
-node_modules/
-out/
+# Compilación y empaquetado
+build/
+release/
 dist/
+out/
 
-# Cachés y registros locales
-.cache/
+# Herramientas, dependencias y cachés locales
+node_modules/
 .npm-cache/
-*.log
-*.tmp
+.cache/
+.tools/
+.vs/
+packages/
+*.user
 
-# Datos locales de CopyMaster (historial/portable)
+# Datos locales de CopyMaster
 CopyMasterData/
 
-# Entorno y herramientas
-.env
-.env.*
-.eslintcache
+# Registros y temporales
+*.log
+*.tmp
+*.bak
 coverage/
 
 # Sistema operativo y editores
