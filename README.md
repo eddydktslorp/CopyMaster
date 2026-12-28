@@ -190,6 +190,10 @@ Decisiones importantes:
   navegadores como Brave/Chrome).
 - La paleta es una ventana `Topmost` que no se oculta al cambiar de aplicación.
   Tras pegar, el foco vuelve al destino y la paleta permanece disponible.
+- La cuadrícula se desplaza con un `Canvas` y un `TranslateTransform`: el `Canvas`
+  mide todas las filas (evitando el clip de layout de WPF), el viewport recorta y
+  la rueda mueve unos 40 px por giro con una animación corta. No se usa un
+  `ScrollViewer` cuyo hueco de barra oculta dejaba un margen vacío a la derecha.
 - Las escrituras de CopyMaster se marcan en el observador para que no se
   recapturen como contenido nuevo.
 - El inicio con Windows es por usuario y no requiere administrador.

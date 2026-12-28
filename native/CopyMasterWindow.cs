@@ -29,6 +29,7 @@ namespace CopyMaster
         private Border _modeBadge;
         private Border _pauseBadge;
         private Grid _clipViewport;
+        private Canvas _clipCanvas;
         private TranslateTransform _clipTranslate;
         private WrapPanel _clipPanel;
         private double _clipOffset;
@@ -567,13 +568,20 @@ namespace CopyMaster
             _clipViewport.Margin = new Thickness(8, 5, 8, 2);
             _clipViewport.Background = Brushes.Transparent;
             _clipViewport.ToolTip = "Rueda del ratón para recorrer el historial.";
+            // El Canvas mide el WrapPanel con altura ilimitada. Sin esto, WPF aplica
+            // un clip de layout a las filas que quedan fuera del viewport y nunca
+            // se dibujan al desplazarse.
+            _clipCanvas = new Canvas();
+            _clipCanvas.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _clipCanvas.VerticalAlignment = VerticalAlignment.Stretch;
+            _clipViewport.Children.Add(_clipCanvas);
             _clipPanel = new WrapPanel();
             _clipPanel.Orientation = Orientation.Horizontal;
             _clipPanel.HorizontalAlignment = HorizontalAlignment.Left;
             _clipPanel.VerticalAlignment = VerticalAlignment.Top;
             _clipTranslate = new TranslateTransform();
             _clipPanel.RenderTransform = _clipTranslate;
-            _clipViewport.Children.Add(_clipPanel);
+            _clipCanvas.Children.Add(_clipPanel);
             body.Children.Add(_clipViewport);
 
             _emptyPanel = new StackPanel();
@@ -863,6 +871,7 @@ namespace CopyMaster
 
             double viewportWidth = _clipViewport.ActualWidth;
             if (viewportWidth < 100) viewportWidth = Math.Max(320, _app.WindowBounds.Width - 16);
+            _clipPanel.Width = viewportWidth;
             double usable = Math.Max(100, viewportWidth - 1.5);
             int columns = Math.Max(3, Math.Min(8, (int)Math.Round(usable / 138.0)));
             // Cada tarjeta ocupa su ancho más CardGap (también la última de la fila).
