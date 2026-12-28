@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -61,11 +62,12 @@ namespace CopyMaster
         private bool _forceClose;
         private string _queuedToast;
         private string _queuedTone;
-        private const double ExpandedHeight = 312;
+        private const double ExpandedHeight = 188;
         private const double SettingsWidth = 700;
         private const double SettingsHeight = 680;
         private const double CardHeight = 110;
         private const double CardGap = 6;
+        private const double ScrollStep = CardHeight + CardGap;
 
         private static readonly SolidColorBrush DeleteNormal = Frozen(Color.FromArgb(214, 220, 38, 38));
         private static readonly SolidColorBrush DeleteHover = Frozen(Color.FromRgb(239, 68, 68));
@@ -600,8 +602,19 @@ namespace CopyMaster
             if (_app.IsSettingsOpen || _confirmHost.Visibility == Visibility.Visible || !_app.IsExpanded) return;
             double max = Math.Max(0, _clipPanel.ActualHeight - _clipViewport.ActualHeight);
             if (max <= 0) return;
-            _clipOffset = Math.Max(0, Math.Min(max, _clipOffset - e.Delta));
-            _clipTranslate.Y = -_clipOffset;
+            // Un giro normal mueve ~40 px: nunca salta una fila completa de golpe.
+            double delta = Math.Max(-ScrollStep, Math.Min(ScrollStep, -e.Delta / 3.0));
+            double target = Math.Max(0, Math.Min(max, _clipOffset + delta));
+            if (Math.Abs(target - _clipOffset) > 0.05)
+            {
+                _clipOffset = target;
+                DoubleAnimation animation = new DoubleAnimation(
+                    _clipTranslate.Y, -_clipOffset, TimeSpan.FromMilliseconds(150)
+                );
+                animation.EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                animation.FillBehavior = FillBehavior.HoldEnd;
+                _clipTranslate.BeginAnimation(TranslateTransform.YProperty, animation);
+            }
             e.Handled = true;
         }
 
@@ -850,9 +863,10 @@ namespace CopyMaster
 
             double viewportWidth = _clipViewport.ActualWidth;
             if (viewportWidth < 100) viewportWidth = Math.Max(320, _app.WindowBounds.Width - 16);
-            int columns = Math.Max(3, Math.Min(8, (int)Math.Round(viewportWidth / 138.0)));
+            double usable = Math.Max(100, viewportWidth - 1.5);
+            int columns = Math.Max(3, Math.Min(8, (int)Math.Round(usable / 138.0)));
             // Cada tarjeta ocupa su ancho más CardGap (también la última de la fila).
-            double cardWidth = Math.Floor(viewportWidth / columns) - CardGap;
+            double cardWidth = Math.Floor(usable / columns) - CardGap;
             for (int i = 0; i < visible.Count; i++)
             {
                 FrameworkElement card = BuildClipCard(visible[i], cardWidth, CardHeight);
@@ -864,7 +878,9 @@ namespace CopyMaster
         private void ResetClipScroll()
         {
             _clipOffset = 0;
-            if (_clipTranslate != null) _clipTranslate.Y = 0;
+            if (_clipTranslate == null) return;
+            _clipTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            _clipTranslate.Y = 0;
         }
 
         private void ClampClipScroll()
@@ -872,6 +888,7 @@ namespace CopyMaster
             if (_clipViewport == null || _clipPanel == null || _clipTranslate == null) return;
             double max = Math.Max(0, _clipPanel.ActualHeight - _clipViewport.ActualHeight);
             _clipOffset = Math.Max(0, Math.Min(max, _clipOffset));
+            _clipTranslate.BeginAnimation(TranslateTransform.YProperty, null);
             _clipTranslate.Y = -_clipOffset;
         }
 

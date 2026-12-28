@@ -47,7 +47,8 @@ esas dependencias, por lo que fue la opción más estable y compatible.
   fragmento con `Ctrl+V` global y respeta el orden de selección.
 - Separación automática entre fragmentos: siempre hay al menos un salto de línea; puedes añadir un espacio o combinar ambos.
 - **Buscador instantáneo** en el historial de textos.
-- **Scroll vertical** con la rueda del ratón; sin barra visible y aprovechando todo el ancho.
+- **Una sola fila de tarjetas visible**; el resto se recorre con la rueda del ratón en pasos
+  cortos y suaves, sin barra visible y aprovechando todo el ancho.
 - **Pausar captura** desde el menú Editar o la bandeja, para evitar guardar
   contenido temporal.
 - Temas (Oscuro, Claro, Medianoche, Rosa), color de acento, opacidad y estilo de fondo.
