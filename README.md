@@ -4,7 +4,7 @@
 cantidad de aplicaciones, elige en qué orden usarlos y pégalos uno tras otro
 sin volver a las fuentes.
 
-> Autor: **eddydktslorp** · Licencia MIT
+> Autor: **eddydktslorp** · Licencia PolyForm Noncommercial 1.0.0 (no comercial)
 
 ![Barra principal nativa con historial de textos e imágenes](docs/screenshots/main.png)
 
@@ -210,5 +210,6 @@ empaqueta ambos ejecutables y los publica como artefactos de la release.
 
 ## Autoría y licencia
 
-CopyMaster fue desarrollado por **eddydktslorp** y se distribuye bajo la
-[licencia MIT](LICENSE).
+CopyMaster fue desarrollado por **eddydktslorp** y su código original se distribuye bajo la [PolyForm Noncommercial License 1.0.0](LICENSE). Puedes usar, copiar, modificar y redistribuir el proyecto sin coste para fines no comerciales, siempre que conserves el aviso de autoría (`Required Notice`) y la licencia. El uso comercial no está permitido. Es una licencia de código disponible, no una licencia de código abierto aprobada por la OSI.
+
+Las dependencias y recursos de terceros conservan sus propias licencias.
