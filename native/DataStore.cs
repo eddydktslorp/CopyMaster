@@ -69,6 +69,10 @@ namespace CopyMaster
             {
                 MigrateToCompactDefaults();
             }
+            if (State.UiRevision < 3)
+            {
+                MigrateSeparatorDefaults();
+            }
             NormalizeSettings();
             NormalizeWindow();
             NormalizeClips();
@@ -104,6 +108,16 @@ namespace CopyMaster
             if (Math.Abs(State.WindowBounds.Width - 640) < 0.1) State.WindowBounds.Width = 600;
             if (Math.Abs(State.WindowBounds.Height - 72) < 0.1) State.WindowBounds.Height = 64;
             State.UiRevision = 2;
+        }
+
+        private void MigrateSeparatorDefaults()
+        {
+            // No permitir pegar varios fragmentos totalmente pegados entre sí.
+            if (!State.Settings.PasteSpacing && !State.Settings.PasteNewline)
+            {
+                State.Settings.PasteNewline = true;
+            }
+            State.UiRevision = 3;
         }
 
         private void NormalizeClips()

@@ -574,8 +574,10 @@ namespace CopyMaster
 
         private List<PasteOperation> BuildPastePlan(List<ClipModel> clips)
         {
+            // Al menos un salto de línea entre fragmentos; el espacio es opcional.
+            bool useNewline = _store.Settings.PasteNewline || !_store.Settings.PasteSpacing;
             string separator = (_store.Settings.PasteSpacing ? " " : string.Empty)
-                + (_store.Settings.PasteNewline ? "\n" : string.Empty);
+                + (useNewline ? "\n" : string.Empty);
             List<PasteOperation> operations = new List<PasteOperation>();
             for (int index = 0; index < clips.Count; index++)
             {

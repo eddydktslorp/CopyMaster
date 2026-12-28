@@ -14,7 +14,7 @@ namespace CopyMaster
         [DataMember(Name = "accentColor")] public string AccentColor = "#6366f1";
         [DataMember(Name = "backgroundStyle")] public string BackgroundStyle = "frosted";
         [DataMember(Name = "pasteSpacing")] public bool PasteSpacing;
-        [DataMember(Name = "pasteNewline")] public bool PasteNewline;
+        [DataMember(Name = "pasteNewline")] public bool PasteNewline = true;
         [DataMember(Name = "autostart")] public bool Autostart;
         [DataMember(Name = "shortcutToggle")] public string ShortcutToggle = "Alt+V";
         [DataMember(Name = "searchEnabled")] public bool SearchEnabled = true;
@@ -54,7 +54,7 @@ namespace CopyMaster
     public sealed class StoreModel
     {
         [DataMember(Name = "version")] public int Version = 1;
-        [DataMember(Name = "uiRevision")] public int UiRevision = 2;
+        [DataMember(Name = "uiRevision")] public int UiRevision = 3;
         [DataMember(Name = "settings")] public SettingsModel Settings = new SettingsModel();
         [DataMember(Name = "windowBounds")] public WindowBoundsModel WindowBounds = new WindowBoundsModel();
         [DataMember(Name = "clips")] public List<ClipModel> Clips = new List<ClipModel>();

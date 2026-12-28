@@ -27,8 +27,11 @@ namespace CopyMaster
         private TextBlock _searchPlaceholder;
         private Border _modeBadge;
         private Border _pauseBadge;
-        private ScrollViewer _clipScroll;
+        private Grid _clipViewport;
+        private TranslateTransform _clipTranslate;
         private WrapPanel _clipPanel;
+        private double _clipOffset;
+        private bool _pendingReflow;
         private StackPanel _emptyPanel;
         private TextBlock _emptyTitle;
         private TextBlock _emptySubtitle;
@@ -176,7 +179,15 @@ namespace CopyMaster
 
             _geometryTimer = new DispatcherTimer();
             _geometryTimer.Interval = TimeSpan.FromMilliseconds(350);
-            _geometryTimer.Tick += delegate { SaveGeometryNow(); };
+            _geometryTimer.Tick += delegate
+            {
+                SaveGeometryNow();
+                if (_pendingReflow)
+                {
+                    _pendingReflow = false;
+                    if (_app.IsExpanded && !_app.IsSettingsOpen) RefreshClips();
+                }
+            };
 
             SourceInitialized += delegate
             {
@@ -269,6 +280,7 @@ namespace CopyMaster
             if (e.WidthChanged && ActualWidth >= 500 && ActualWidth <= 1200)
             {
                 _app.WindowBounds.Width = ActualWidth;
+                _pendingReflow = true;
             }
             if (e.HeightChanged && _app.Mode == WindowMode.Collapsed)
             {
@@ -478,7 +490,7 @@ namespace CopyMaster
                 UpdateSearchPlaceholder();
                 if (_suppressSearch) return;
                 _app.SetSearch(_searchBox.Text);
-                _clipScroll.ScrollToTop();
+                ResetClipScroll();
                 RefreshClips();
                 RefreshFooter();
             };
@@ -548,20 +560,19 @@ namespace CopyMaster
         {
             Grid body = new Grid();
             Grid.SetRow(body, 1);
-            _clipScroll = new ScrollViewer();
-            _clipScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            _clipScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
-            _clipScroll.CanContentScroll = false;
-            _clipScroll.Focusable = false;
-            _clipScroll.PanningMode = PanningMode.VerticalOnly;
-            _clipScroll.ToolTip = "Rueda del ratón para recorrer el historial.";
+            _clipViewport = new Grid();
+            _clipViewport.ClipToBounds = true;
+            _clipViewport.Margin = new Thickness(8, 5, 8, 2);
+            _clipViewport.Background = Brushes.Transparent;
+            _clipViewport.ToolTip = "Rueda del ratón para recorrer el historial.";
             _clipPanel = new WrapPanel();
             _clipPanel.Orientation = Orientation.Horizontal;
-            _clipPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
-            _clipPanel.Margin = new Thickness(8, 5, 8, 2);
+            _clipPanel.HorizontalAlignment = HorizontalAlignment.Left;
             _clipPanel.VerticalAlignment = VerticalAlignment.Top;
-            _clipScroll.Content = _clipPanel;
-            body.Children.Add(_clipScroll);
+            _clipTranslate = new TranslateTransform();
+            _clipPanel.RenderTransform = _clipTranslate;
+            _clipViewport.Children.Add(_clipPanel);
+            body.Children.Add(_clipViewport);
 
             _emptyPanel = new StackPanel();
             _emptyPanel.VerticalAlignment = VerticalAlignment.Center;
@@ -587,9 +598,10 @@ namespace CopyMaster
         private void OnWindowMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (_app.IsSettingsOpen || _confirmHost.Visibility == Visibility.Visible || !_app.IsExpanded) return;
-            if (_clipScroll.ScrollableHeight <= 0) return;
-            double next = _clipScroll.VerticalOffset - e.Delta;
-            _clipScroll.ScrollToVerticalOffset(next);
+            double max = Math.Max(0, _clipPanel.ActualHeight - _clipViewport.ActualHeight);
+            if (max <= 0) return;
+            _clipOffset = Math.Max(0, Math.Min(max, _clipOffset - e.Delta));
+            _clipTranslate.Y = -_clipOffset;
             e.Handled = true;
         }
 
@@ -814,7 +826,7 @@ namespace CopyMaster
             List<ClipModel> visible = _app.GetVisibleClips();
             _clipPanel.Children.Clear();
             bool empty = visible.Count == 0;
-            _clipScroll.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            _clipViewport.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
             _emptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
             if (empty)
             {
@@ -836,19 +848,31 @@ namespace CopyMaster
                 return;
             }
 
-            double viewportWidth = _app.WindowBounds.Width;
-            if (viewportWidth < 100) viewportWidth = ActualWidth;
-            if (viewportWidth < 100) viewportWidth = _clipScroll.ActualWidth;
-            // 16 px de márgenes laterales + 18 px que el ScrollViewer reserva para
-            // su barra vertical (aunque esté oculta). Sin ese margen solo caben 3.
-            double available = Math.Max(320, viewportWidth - 34);
-            int columns = Math.Max(3, Math.Min(8, (int)Math.Round(available / 138.0)));
-            double cardWidth = Math.Floor((available - CardGap * (columns - 1)) / columns);
+            double viewportWidth = _clipViewport.ActualWidth;
+            if (viewportWidth < 100) viewportWidth = Math.Max(320, _app.WindowBounds.Width - 16);
+            int columns = Math.Max(3, Math.Min(8, (int)Math.Round(viewportWidth / 138.0)));
+            // Cada tarjeta ocupa su ancho más CardGap (también la última de la fila).
+            double cardWidth = Math.Floor(viewportWidth / columns) - CardGap;
             for (int i = 0; i < visible.Count; i++)
             {
                 FrameworkElement card = BuildClipCard(visible[i], cardWidth, CardHeight);
                 _clipPanel.Children.Add(card);
             }
+            Dispatcher.BeginInvoke(new Action(ClampClipScroll), DispatcherPriority.Loaded);
+        }
+
+        private void ResetClipScroll()
+        {
+            _clipOffset = 0;
+            if (_clipTranslate != null) _clipTranslate.Y = 0;
+        }
+
+        private void ClampClipScroll()
+        {
+            if (_clipViewport == null || _clipPanel == null || _clipTranslate == null) return;
+            double max = Math.Max(0, _clipPanel.ActualHeight - _clipViewport.ActualHeight);
+            _clipOffset = Math.Max(0, Math.Min(max, _clipOffset));
+            _clipTranslate.Y = -_clipOffset;
         }
 
         private static string QueryForDisplay(string query)

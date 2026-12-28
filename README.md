@@ -45,9 +45,9 @@ esas dependencias, por lo que fue la opción más estable y compatible.
   Las tarjetas muestran el número de orden.
 - **Pegado secuencial real:** enfoca la última aplicación externa, escribe cada
   fragmento con `Ctrl+V` global y respeta el orden de selección.
-- Separadores opcionales de espacio, salto de línea o ambos entre fragmentos.
+- Separación automática entre fragmentos: siempre hay al menos un salto de línea; puedes añadir un espacio o combinar ambos.
 - **Buscador instantáneo** en el historial de textos.
-- **Scroll vertical** con rueda del ratón y gesto táctil; la barra fea queda oculta.
+- **Scroll vertical** con la rueda del ratón; sin barra visible y aprovechando todo el ancho.
 - **Pausar captura** desde el menú Editar o la bandeja, para evitar guardar
   contenido temporal.
 - Temas (Oscuro, Claro, Medianoche, Rosa), color de acento, opacidad y estilo de fondo.
@@ -79,7 +79,7 @@ desde la bandeja o con `Alt+V`.
   cronológico del historial.
 - Volver a hacer clic en una tarjeta seleccionada la quita de la cola.
 - Si un fragmento ya no existe, se avisa y no se inicia el pegado.
-- Los separadores se insertan **solo entre elementos**, nunca al final.
+- Los separadores se insertan **solo entre elementos**, nunca al final, y siempre hay al menos un salto de línea.
 - La aplicación de destino es la última ventana externa enfocada. Si haces clic
   en Word antes de pulsar una tarjeta, Word es el destino; no hace falta activar
   ningún “modo overlay” aparte.

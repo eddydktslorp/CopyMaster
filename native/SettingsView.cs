@@ -405,7 +405,7 @@ namespace CopyMaster
             _separatorTitle = UiKit.Text("RESULTADO · SIN SEPARACIÓN ADICIONAL", 9, "TextSecondary", true);
             _separatorPreview = UiKit.Text("Fragmento 1Fragmento 2", 10, "TextPrimary", false, true);
             _separatorPreview.Margin = new Thickness(0, 3, 0, 3);
-            TextBlock note = UiKit.Text("El separador nunca se añade después del último fragmento.", 9, "TextSecondary");
+            TextBlock note = UiKit.Text("Siempre se añade al menos un salto de línea entre fragmentos; nunca después del último.", 9, "TextSecondary");
             previewBody.Children.Add(_separatorTitle);
             previewBody.Children.Add(_separatorPreview);
             previewBody.Children.Add(note);
@@ -519,13 +519,14 @@ namespace CopyMaster
                 _searchToggle.IsChecked = s.SearchEnabled;
                 _autostartToggle.IsChecked = _app.IsAutoStartInstalled;
 
-                string separator = (s.PasteSpacing ? " " : string.Empty) + (s.PasteNewline ? "\n" : string.Empty);
+                bool useNewline = s.PasteNewline || !s.PasteSpacing;
+                string separator = (s.PasteSpacing ? " " : string.Empty) + (useNewline ? "\n" : string.Empty);
                 _separatorPreview.Text = "Fragmento 1" + separator + "Fragmento 2";
                 string description;
                 if (s.PasteSpacing && s.PasteNewline) description = "espacio y salto de línea";
                 else if (s.PasteSpacing) description = "un espacio";
                 else if (s.PasteNewline) description = "un salto de línea";
-                else description = "sin separación adicional";
+                else description = "un salto de línea automático";
                 _separatorTitle.Text = "RESULTADO · " + description.ToUpperInvariant();
                 _historyCount.Text = _app.Clips.Count + (_app.Clips.Count == 1 ? " fragmento guardado" : " fragmentos guardados");
 
