@@ -1,4 +1,4 @@
-# CopyMaster 2.3 — nativo
+# CopyMaster 1.0.0 — nativo
 
 **Portapapeles multiposición para Windows.** Copia fragmentos de cualquier
 cantidad de aplicaciones, elige en qué orden usarlos y pégalos uno tras otro
@@ -8,14 +8,14 @@ sin volver a las fuentes.
 
 ![Barra principal nativa con historial de textos e imágenes](docs/screenshots/main.png)
 
-<sub>También puedes ver el [modo de selección ordenada](docs/screenshots/choose-mode.png) y el [panel de ajustes](docs/screenshots/settings.png).</sub>
+<sub>También puedes ver el [modo de selección ordenada](docs/screenshots/choose-mode.png).</sub>
 
-## Por qué la versión 2 es nativa
+## Por qué CopyMaster es nativo
 
-CopyMaster 1.0 estaba construido con Electron. En algunos equipos Windows 11
-el proceso de Chromium se cerraba antes de mostrar la ventana y el instalador
-podía quedarse intentando cerrar una instancia anterior. La versión 2 elimina
-Electron, Node.js, Chromium y WebView2 del tiempo de ejecución:
+Una base prototipo anterior construida con Electron se descartó porque en algunos
+equipos Windows 11 el proceso de Chromium se cerraba antes de mostrar la ventana.
+Esta primera versión pública, **CopyMaster 1.0.0**, elimina Electron, Node.js,
+Chromium y WebView2 del tiempo de ejecución:
 
 - **Interfaz WPF** ejecutada directamente sobre .NET Framework 4.8, incluido en
   Windows 10 y Windows 11.
@@ -92,9 +92,9 @@ desde la bandeja o con `Alt+V`.
 Los artefactos de la versión actual se publican en la sección **Releases** del
 repositorio. En esta copia local están en `release/`:
 
-- **`CopyMaster-Portable-2.3.0-x64.exe`**: ejecutable portable de un solo archivo.
+- **`CopyMaster-Portable-1.0.0-x64.exe`**: ejecutable portable de un solo archivo.
   No requiere instalación.
-- **`CopyMaster-Setup-2.3.0-x64.exe`**: instalador NSIS por usuario.
+- **`CopyMaster-Setup-1.0.0-x64.exe`**: instalador NSIS por usuario.
 - **`SHA256SUMS.txt`**: hashes SHA-256 de ambos ejecutables.
 
 Requisitos: **Windows 10/11 x64** con **.NET Framework 4.8** (incluido de serie
@@ -144,7 +144,7 @@ No hay `npm`, `node_modules` ni bundler. Se usa el compilador de C# incluido en
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\test-native.ps1
 powershell -ExecutionPolicy Bypass -File scripts\build-native.ps1
-powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 2.3.0
+powershell -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version 1.0.0
 ```
 
 `test-native.ps1` compila y ejecuta las pruebas de persistencia, migración y atajos.
@@ -176,7 +176,8 @@ docs/screenshots/          Capturas de la interfaz nativa
 Decisiones importantes:
 
 - El historial y los ajustes viven en `data.json`; las imágenes se guardan como
-  PNG en `media/`. El formato sigue siendo compatible con los datos de CopyMaster 1.0.
+  PNG en `media/`. El formato sigue siendo compatible con versiones anteriores
+  del historial de CopyMaster.
 - El historial se limita a 100 elementos y elimina los archivos de imagen
   asociados cuando se borra o se supera el límite.
 - La cola de pegado se construye antes de ocultar la paleta un instante; cada
@@ -194,28 +195,13 @@ Decisiones importantes:
 - La UI es WPF con opacidad de ventana y fondos degradados; se prefiere una
   superficie opaca estable frente a efectos Acrylic que fallan en algunos equipos.
 
-## Publicar en GitHub
+## Repositorio y releases
 
-El repositorio incluye `.gitignore`, licencia, instalador NSIS y el flujo de
-trabajo `.github/workflows/build.yml`.
+- Código y seguimiento: [github.com/eddydktslorp/CopyMaster](https://github.com/eddydktslorp/CopyMaster)
+- Release pública: [CopyMaster 1.0.0](https://github.com/eddydktslorp/CopyMaster/releases/tag/v1.0.0)
 
-1. Crea un repositorio vacío llamado `copymaster` en la cuenta `eddydktslorp`.
-2. Sube este directorio a la rama `main`:
-
-   ```bash
-   git remote add origin https://github.com/eddydktslorp/copymaster.git
-   git push -u origin main
-   ```
-
-3. Para publicar una versión:
-
-   ```bash
-   git tag v2.3.0
-   git push origin v2.3.0
-   ```
-
-El flujo instala NSIS, ejecuta las pruebas nativas, empaqueta ambos ejecutables,
-los sube como artefactos y crea una release de GitHub con ellos y sus hashes.
+El flujo `.github/workflows/build.yml` instala NSIS, ejecuta las pruebas nativas,
+empaqueta ambos ejecutables y los publica como artefactos de la release.
 
 ## Autoría y licencia
 

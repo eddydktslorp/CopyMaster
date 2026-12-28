@@ -481,20 +481,11 @@ namespace CopyMaster
             List<PasteOperation> plan = BuildPastePlan(ordered);
             int pastedClips = 0;
             string error = null;
-            bool wasVisible = _window.IsVisible;
             IntPtr intendedTarget = _lastExternalWindow;
             try
             {
-                // Ocultar un instante permite que Windows reactive la ventana que estaba detrás.
-                // Es más fiable que SetForegroundWindow cuando CopyMaster tiene el foco.
-                if (wasVisible)
-                {
-                    _window.Hide();
-                    await Task.Delay(110);
-                }
-
                 // Preferir la última ventana externa que el usuario enfocó. Solo si ya no
-                // es válida se usa la ventana que Windows activó al ocultar la paleta.
+                // es válida se usa la ventana que esté en primer plano.
                 IntPtr effectiveTarget = intendedTarget;
                 if (effectiveTarget == _windowHandle || !PlatformService.IsUsableWindow(effectiveTarget))
                 {
@@ -514,11 +505,11 @@ namespace CopyMaster
                 {
                     // Dar tiempo a que Windows y el navegador restauren el foco interno del
                     // campo editable antes de inyectar Ctrl+V.
-                    await Task.Delay(300);
+                    await Task.Delay(160);
                     if (PlatformService.GetForegroundWindow() != effectiveTarget)
                     {
                         PlatformService.FocusWindow(effectiveTarget);
-                        await Task.Delay(160);
+                        await Task.Delay(120);
                     }
                     if (PlatformService.GetForegroundWindow() != effectiveTarget)
                     {
@@ -560,19 +551,9 @@ namespace CopyMaster
             finally
             {
                 _isPasting = false;
-                if (wasVisible && !_window.IsVisible)
-                {
-                    _window.Show();
-                    _window.Topmost = true;
-                    _window.ApplyMode();
-                    _window.RefreshState();
-                    if (PlatformService.IsUsableWindow(_lastExternalWindow))
-                    {
-                        PlatformService.FocusWindow(_lastExternalWindow);
-                    }
-                }
                 if (error != null)
                 {
+                    _window.RefreshState();
                     _window.ShowToast(error, "error");
                 }
                 else

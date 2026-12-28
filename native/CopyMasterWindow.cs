@@ -28,7 +28,7 @@ namespace CopyMaster
         private Border _modeBadge;
         private Border _pauseBadge;
         private ScrollViewer _clipScroll;
-        private StackPanel _clipPanel;
+        private WrapPanel _clipPanel;
         private StackPanel _emptyPanel;
         private TextBlock _emptyTitle;
         private TextBlock _emptySubtitle;
@@ -58,10 +58,11 @@ namespace CopyMaster
         private bool _forceClose;
         private string _queuedToast;
         private string _queuedTone;
-        private const double ExpandedHeight = 300;
+        private const double ExpandedHeight = 312;
         private const double SettingsWidth = 700;
         private const double SettingsHeight = 680;
-        private const double RowHeight = 50;
+        private const double CardHeight = 110;
+        private const double CardGap = 6;
 
         private static readonly SolidColorBrush DeleteNormal = Frozen(Color.FromArgb(214, 220, 38, 38));
         private static readonly SolidColorBrush DeleteHover = Frozen(Color.FromRgb(239, 68, 68));
@@ -554,9 +555,10 @@ namespace CopyMaster
             _clipScroll.Focusable = false;
             _clipScroll.PanningMode = PanningMode.VerticalOnly;
             _clipScroll.ToolTip = "Rueda del ratón para recorrer el historial.";
-            _clipPanel = new StackPanel();
-            _clipPanel.Orientation = Orientation.Vertical;
-            _clipPanel.Margin = new Thickness(8, 6, 8, 2);
+            _clipPanel = new WrapPanel();
+            _clipPanel.Orientation = Orientation.Horizontal;
+            _clipPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _clipPanel.Margin = new Thickness(8, 5, 8, 2);
             _clipPanel.VerticalAlignment = VerticalAlignment.Top;
             _clipScroll.Content = _clipPanel;
             body.Children.Add(_clipScroll);
@@ -586,7 +588,7 @@ namespace CopyMaster
         {
             if (_app.IsSettingsOpen || _confirmHost.Visibility == Visibility.Visible || !_app.IsExpanded) return;
             if (_clipScroll.ScrollableHeight <= 0) return;
-            double next = _clipScroll.VerticalOffset - e.Delta * 0.75;
+            double next = _clipScroll.VerticalOffset - e.Delta;
             _clipScroll.ScrollToVerticalOffset(next);
             e.Handled = true;
         }
@@ -834,9 +836,17 @@ namespace CopyMaster
                 return;
             }
 
+            double viewportWidth = _app.WindowBounds.Width;
+            if (viewportWidth < 100) viewportWidth = ActualWidth;
+            if (viewportWidth < 100) viewportWidth = _clipScroll.ActualWidth;
+            // 16 px de márgenes laterales + 18 px que el ScrollViewer reserva para
+            // su barra vertical (aunque esté oculta). Sin ese margen solo caben 3.
+            double available = Math.Max(320, viewportWidth - 34);
+            int columns = Math.Max(3, Math.Min(8, (int)Math.Round(available / 138.0)));
+            double cardWidth = Math.Floor((available - CardGap * (columns - 1)) / columns);
             for (int i = 0; i < visible.Count; i++)
             {
-                FrameworkElement card = BuildClipCard(visible[i], RowHeight);
+                FrameworkElement card = BuildClipCard(visible[i], cardWidth, CardHeight);
                 _clipPanel.Children.Add(card);
             }
         }
@@ -863,15 +873,15 @@ namespace CopyMaster
             return text;
         }
 
-        private FrameworkElement BuildClipCard(ClipModel clip, double rowHeight)
+        private FrameworkElement BuildClipCard(ClipModel clip, double cardWidth, double cardHeight)
         {
             bool choose = _app.IsChooseMode;
             bool selected = choose && _app.IsSelected(clip.Id);
             ClipCard card = new ClipCard();
-            card.Height = rowHeight;
-            card.HorizontalAlignment = HorizontalAlignment.Stretch;
-            card.Margin = new Thickness(0, 0, 0, 4);
-            card.CornerRadius = new CornerRadius(9);
+            card.Width = cardWidth;
+            card.Height = cardHeight;
+            card.Margin = new Thickness(0, 0, CardGap, CardGap);
+            card.CornerRadius = new CornerRadius(10);
             card.BorderThickness = new Thickness(1);
             card.ClipToBounds = true;
             card.Cursor = Cursors.Hand;
@@ -906,96 +916,41 @@ namespace CopyMaster
                 (clip.IsImage ? "Imagen" : "Texto") + ": " +
                 (clip.IsImage ? "captura" : clip.Preview) + ". " + actionLabel);
 
-            Grid row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid cardGrid = new Grid();
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            cardGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
 
+            Grid top = new Grid();
             if (choose)
             {
                 Border badge = new Border();
-                badge.Width = 20;
-                badge.Height = 20;
-                badge.CornerRadius = new CornerRadius(10);
+                badge.Width = 16;
+                badge.Height = 16;
+                badge.CornerRadius = new CornerRadius(8);
                 badge.BorderThickness = new Thickness(1);
                 badge.HorizontalAlignment = HorizontalAlignment.Left;
                 badge.VerticalAlignment = VerticalAlignment.Center;
-                badge.Margin = new Thickness(8, 0, 6, 0);
+                badge.Margin = new Thickness(5, 0, 0, 0);
                 TextBlock badgeText;
                 if (selected)
                 {
                     badge.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
                     badge.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
-                    badgeText = UiKit.TextBlock((_app.SelectionOrder(clip.Id) + 1).ToString(), 9,
+                    badgeText = UiKit.TextBlock((_app.SelectionOrder(clip.Id) + 1).ToString(), 8.5,
                         "AccentForeground", FontWeights.Bold, false);
                 }
                 else
                 {
                     badge.SetResourceReference(Border.BackgroundProperty, "ControlBg");
                     badge.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
-                    badgeText = UiKit.TextBlock("+", 11, "TextSecondary", FontWeights.SemiBold, false);
+                    badgeText = UiKit.TextBlock("+", 10, "TextSecondary", FontWeights.SemiBold, false);
                 }
                 badgeText.HorizontalAlignment = HorizontalAlignment.Center;
                 badgeText.VerticalAlignment = VerticalAlignment.Center;
                 badge.Child = badgeText;
-                Grid.SetColumn(badge, 0);
-                row.Children.Add(badge);
+                top.Children.Add(badge);
             }
-
-            Border thumb = new Border();
-            thumb.Width = 36;
-            thumb.Height = 32;
-            thumb.CornerRadius = new CornerRadius(6);
-            thumb.ClipToBounds = true;
-            thumb.VerticalAlignment = VerticalAlignment.Center;
-            thumb.Margin = new Thickness(choose ? 0 : 8, 0, 8, 0);
-            thumb.BorderThickness = new Thickness(1);
-            thumb.SetResourceReference(Border.BackgroundProperty, "ControlBg");
-            thumb.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
-            if (clip.IsImage)
-            {
-                Image image = new Image();
-                image.Source = clip.ImageSource;
-                image.Stretch = Stretch.UniformToFill;
-                image.Margin = new Thickness(1);
-                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-                thumb.Child = image;
-            }
-            else
-            {
-                TextBlock kind = UiKit.TextBlock("TXT", 7, "TextSecondary", FontWeights.Bold, false);
-                kind.HorizontalAlignment = HorizontalAlignment.Center;
-                kind.VerticalAlignment = VerticalAlignment.Center;
-                thumb.Child = kind;
-            }
-            Grid.SetColumn(thumb, 1);
-            row.Children.Add(thumb);
-
-            TextBlock preview = UiKit.TextBlock(RowPreview(clip), 11, "TextPrimary", FontWeights.Normal, true);
-            preview.TextTrimming = TextTrimming.CharacterEllipsis;
-            preview.LineHeight = 14;
-            preview.MaxHeight = 30;
-            preview.VerticalAlignment = VerticalAlignment.Center;
-            preview.Margin = new Thickness(0, 0, 10, 0);
-            Grid.SetColumn(preview, 2);
-            row.Children.Add(preview);
-
-            StackPanel meta = new StackPanel();
-            meta.Orientation = Orientation.Vertical;
-            meta.VerticalAlignment = VerticalAlignment.Center;
-            meta.HorizontalAlignment = HorizontalAlignment.Right;
-            meta.Margin = new Thickness(0, 0, 4, 0);
-            TextBlock time = UiKit.Text(FormatTime(clip.Timestamp), 8, "TextSecondary");
-            time.HorizontalAlignment = HorizontalAlignment.Right;
-            meta.Children.Add(time);
-            TextBlock type = UiKit.Text(clip.IsImage ? "IMG" : "TXT", 7, "TextSecondary", true);
-            type.HorizontalAlignment = HorizontalAlignment.Right;
-            type.Margin = new Thickness(0, 1, 0, 0);
-            meta.Children.Add(type);
-            Grid.SetColumn(meta, 3);
-            row.Children.Add(meta);
 
             Border deleteControl = null;
             if (!_app.IsPasting)
@@ -1007,7 +962,7 @@ namespace CopyMaster
                 delete.Background = DeleteNormal;
                 delete.HorizontalAlignment = HorizontalAlignment.Right;
                 delete.VerticalAlignment = VerticalAlignment.Center;
-                delete.Margin = new Thickness(0, 0, 8, 0);
+                delete.Margin = new Thickness(0, 0, 4, 0);
                 delete.Cursor = Cursors.Hand;
                 delete.ToolTip = "Eliminar fragmento";
                 delete.Opacity = 0;
@@ -1022,12 +977,61 @@ namespace CopyMaster
                     e.Handled = true;
                     _app.RemoveClip(clip.Id);
                 };
-                Grid.SetColumn(delete, 4);
-                row.Children.Add(delete);
+                top.Children.Add(delete);
                 deleteControl = delete;
             }
+            Grid.SetRow(top, 0);
+            cardGrid.Children.Add(top);
 
-            card.Child = row;
+            if (clip.IsImage)
+            {
+                Border imageHost = new Border();
+                imageHost.ClipToBounds = true;
+                imageHost.Background = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0));
+                imageHost.Margin = new Thickness(5, 0, 5, 4);
+                Image image = new Image();
+                image.Source = clip.ImageSource;
+                image.Stretch = Stretch.Uniform;
+                image.Margin = new Thickness(1);
+                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                imageHost.Child = image;
+                Grid.SetRow(imageHost, 1);
+                cardGrid.Children.Add(imageHost);
+            }
+            else
+            {
+                TextBlock preview = UiKit.TextBlock(RowPreview(clip), 10, "TextPrimary", FontWeights.Normal, true);
+                preview.TextTrimming = TextTrimming.CharacterEllipsis;
+                preview.LineHeight = 13;
+                preview.Margin = new Thickness(6, 0, 6, 3);
+                preview.MaxHeight = Math.Max(40, cardHeight - 44);
+                preview.VerticalAlignment = VerticalAlignment.Top;
+                Grid.SetRow(preview, 1);
+                cardGrid.Children.Add(preview);
+            }
+
+            Border footer = new Border();
+            footer.BorderThickness = new Thickness(0, 1, 0, 0);
+            footer.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
+            footer.Padding = new Thickness(5, 1, 5, 1);
+            Grid footerGrid = new Grid();
+            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock time = UiKit.Text(FormatTime(clip.Timestamp), 8, "TextSecondary");
+            time.VerticalAlignment = VerticalAlignment.Center;
+            footerGrid.Children.Add(time);
+            Border typeBadge = UiKit.Border(
+                UiKit.TextBlock(clip.IsImage ? "IMG" : "TXT", 7, "AccentForeground", FontWeights.SemiBold, false),
+                "AccentBrush", null, 6, new Thickness(4, 1, 4, 1)
+            );
+            typeBadge.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(typeBadge, 1);
+            footerGrid.Children.Add(typeBadge);
+            footer.Child = footerGrid;
+            Grid.SetRow(footer, 2);
+            cardGrid.Children.Add(footer);
+
+            card.Child = cardGrid;
             card.InvokeAction = delegate
             {
                 Task task = _app.ActivateClip(clip.Id);
