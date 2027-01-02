@@ -19,6 +19,7 @@ internal static class NativeTests
 
         Run("normaliza atajos", TestHotkeys);
         Run("sanea temas y colores", TestThemeParsing);
+        Run("valida el selector de color y la paleta", TestAccentPicker);
         Run("persiste textos y elimina duplicados", TestTextPersistence);
         Run("guarda imágenes y las elimina", TestImagePersistence);
         Run("respeta el máximo del historial", TestLimit);
@@ -68,6 +69,51 @@ internal static class NativeTests
         var color = ThemeManager.ParseColor("#ABCDEF", System.Windows.Media.Colors.Black);
         Assert(color.R == 0xAB && color.G == 0xCD && color.B == 0xEF, "parseo de color");
         Assert(ThemeManager.ToHex(color) == "#abcdef", "color a hexadecimal");
+    }
+
+    private static void TestAccentPicker()
+    {
+        ResetData();
+        var fallback = System.Windows.Media.Colors.Black;
+        var valid = ThemeManager.ParseColor("#12AB34", fallback);
+        Assert(valid.R == 0x12 && valid.G == 0xAB && valid.B == 0x34, "hexadecimal válido del selector");
+        Assert(ThemeManager.ParseColor("#12AB3", fallback) == fallback, "rechaza hex corto");
+        Assert(ThemeManager.ParseColor("#GGGGGG", fallback) == fallback, "rechaza caracteres no hexadecimales");
+        Assert(ThemeManager.ParseColor("12AB34", fallback) == fallback, "exige el prefijo #");
+        Assert(ThemeManager.ParseColor(null, fallback) == fallback, "hex vacío usa el respaldo");
+
+        DataStore store = new DataStore();
+        store.Load();
+        store.Settings.AccentColor = "#12AB34";
+        store.Settings.CustomAccentColors = new List<string>
+        {
+            "#ABCDEF", "#abcdef", "#12345", "rojo", "#0A0B0C", "#GGGGGG"
+        };
+        store.NormalizeSettings();
+        Assert(store.Settings.AccentColor == "#12AB34", "conserva un acento válido");
+        Assert(store.Settings.CustomAccentColors.SequenceEqual(new[] { "#abcdef", "#0a0b0c" }),
+            "normaliza la paleta, descarta valores inválidos y elimina duplicados");
+        store.Save();
+
+        store.Settings.AccentColor = "#sin-color";
+        store.NormalizeSettings();
+        Assert(store.Settings.AccentColor == "#6366f1", "un acento inválido vuelve al predeterminado");
+        store.Settings.AccentColor = "#12AB34";
+        store.Settings.CustomAccentColors = new List<string> { "#ABCDEF", "#0A0B0C" };
+        store.Save();
+
+        DataStore reloaded = new DataStore();
+        reloaded.Load();
+        Assert(reloaded.Settings.AccentColor == "#12AB34", "el acento persiste tras recargar");
+        Assert(reloaded.Settings.CustomAccentColors.SequenceEqual(new[] { "#abcdef", "#0a0b0c" }),
+            "la paleta persiste normalizada tras recargar");
+
+        List<string> many = new List<string>();
+        for (int i = 0; i < 14; i++)
+            many.Add("#" + (i * 16).ToString("x2") + "0000");
+        store.Settings.CustomAccentColors = many;
+        store.NormalizeSettings();
+        Assert(store.Settings.CustomAccentColors.Count == 12, "limita la paleta a doce colores");
     }
 
     private static void TestUpdaterVersioning()
