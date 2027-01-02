@@ -25,6 +25,7 @@ internal static class NativeTests
         Run("respeta el máximo del historial", TestLimit);
         Run("migra datos del formato anterior", TestLegacyImport);
         Run("compara y valida actualizaciones", TestUpdaterVersioning);
+        Run("valida el hash de una actualización descargada", TestUpdaterHash);
         Run("exporta e importa respaldo local", TestBackupRoundTrip);
         Run("descarga el QR de apoyo", TestSupportQrExport);
 
@@ -130,6 +131,29 @@ internal static class NativeTests
         UpdateManifest manifest = Updater.ParseManifest(json);
         Assert(manifest.Version == "1.2.0" && manifest.Portable != null && manifest.Setup.Size == 12, "manifiesto de actualización");
         Assert(Updater.IsNewerVersion(manifest.Version, AppInfo.Version), "AppInfo.Version legible");
+    }
+
+    private static void TestUpdaterHash()
+    {
+        string path = Path.Combine(AppPaths.DataDirectory,
+            "copymaster-update-test-" + Guid.NewGuid().ToString("N") + ".bin");
+        try
+        {
+            File.WriteAllBytes(path, Encoding.UTF8.GetBytes("paquete de actualización de prueba"));
+            UpdateAsset asset = new UpdateAsset { Sha256 = Updater.ComputeSha256(path).ToUpperInvariant() };
+            Assert(Updater.ValidateDownload(path, asset), "acepta el SHA-256 publicado sin distinguir mayúsculas");
+
+            asset.Sha256 = new string('0', 64);
+            Assert(!Updater.ValidateDownload(path, asset), "rechaza un hash incorrecto");
+            asset.Sha256 = "abc";
+            Assert(!Updater.ValidateDownload(path, asset), "rechaza un hash incompleto");
+            asset.Sha256 = null;
+            Assert(!Updater.ValidateDownload(path, asset), "rechaza un paquete sin hash");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     private static void TestBackupRoundTrip()
