@@ -123,15 +123,16 @@ Ajustes → Sistema: actualizaciones, apoyo, respaldo local y diseño Studio:
   Inicio. Se inicia con `--hidden` y queda en la bandeja. Si Windows bloquea
   ambos mecanismos, la interfaz lo indica y la opción no queda activada. Una
   política del equipo puede bloquear el arranque.
-- **Actualizaciones:** se consultan solo al pulsar **Buscar actualizaciones** en
-  Ajustes → Sistema; no hay sondeo en segundo plano. Si hay una versión nueva,
+- **Actualizaciones (solo Windows x64, manuales):** se consultan solo al pulsar
+  **Buscar actualizaciones** en Ajustes → Sistema; no hay sondeo en segundo
+  plano. Si hay una versión nueva,
   se muestran notas y se habilita **Descargar actualización**; la descarga exige
   coincidencia con el SHA-256 de `update.json`. La instalación solo ocurre al
   pulsar el botón correspondiente. El portable se descarga junto al actual,
   arranca la versión nueva y la anterior se cierra. El instalado descarga el
   Setup, lo ejecuta en silencio y cierra CopyMaster; hay que volver a abrirla
   desde Inicio. Si falla la red o el archivo publicado, se muestra el error y no
-  se instala nada. No se promete actualización automática de fondo.
+  se instala nada. Ninguna plataforma se actualiza sola ni en segundo plano.
 - **Sin sincronización:** no hay cuentas, nube, dispositivos emparejados,
   conflictos remotos ni cambios entrantes; los criterios de sincronización no
   aplican a este proyecto por diseño.
@@ -144,7 +145,9 @@ Ajustes → Sistema: actualizaciones, apoyo, respaldo local y diseño Studio:
   ejecutaron en este equipo Windows 11 x64. No se ha probado en todos los
   equipos, antivirus, navegadores ni políticas de integridad. SmartScreen puede
   pedir confirmación porque los binarios no están firmados con un certificado
-  comercial.
+  comercial. La prueba de humo de las pantallas se hizo con el portable oficial
+  1.1.0; el Setup 1.1.0 no se reinstaló en una instalación limpia durante esa
+  pasada.
 
 ## Novedades de 1.1.0
 
@@ -191,3 +194,7 @@ el recurso público de Yape de eddydktslorp en el repositorio SOLES.
 ## Apoyo
 
 Este proyecto es libre y no comercial. Si te sirve, puedes apoyar su desarrollo en [Ko-fi](https://ko-fi.com/eddydktslorp) o con [Yape (QR)](https://raw.githubusercontent.com/eddydktslorp/SOLES/main/brand/apoyo_qr.png).
+
+<a href="https://raw.githubusercontent.com/eddydktslorp/SOLES/main/brand/apoyo_qr.png">
+  <img src="https://raw.githubusercontent.com/eddydktslorp/SOLES/main/brand/apoyo_qr.png" alt="QR de apoyo de eddydktslorp (Yape)" width="180">
+</a>
