@@ -18,6 +18,7 @@ namespace CopyMaster
         [DataMember(Name = "autostart")] public bool Autostart;
         [DataMember(Name = "shortcutToggle")] public string ShortcutToggle = "Alt+V";
         [DataMember(Name = "searchEnabled")] public bool SearchEnabled = true;
+        [DataMember(Name = "customAccentColors")] public List<string> CustomAccentColors = new List<string>();
     }
 
     [DataContract]

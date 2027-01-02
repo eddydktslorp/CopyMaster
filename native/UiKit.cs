@@ -12,7 +12,7 @@ namespace CopyMaster
     public static class UiKit
     {
         public static readonly FontFamily UiFont =
-            new FontFamily("Segoe UI Variable Display, Segoe UI, Arial");
+            new FontFamily(StudioProvider.FontFamilyName);
 
         public static T WithResource<T>(this T element, DependencyProperty property, string resourceKey)
             where T : FrameworkElement

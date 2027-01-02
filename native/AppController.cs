@@ -527,7 +527,7 @@ namespace CopyMaster
                                 ClipboardService.SetImage(operation.Image.ImageSource);
                                 _capture.IgnoreCurrentImage();
                                 await Task.Delay(70);
-                                PlatformService.SendCtrlV();
+                                SendPasteKeys();
                                 await Task.Delay(150);
                                 pastedClips++;
                             }
@@ -536,7 +536,7 @@ namespace CopyMaster
                                 ClipboardService.SetText(operation.Text);
                                 _capture.IgnoreCurrentText();
                                 await Task.Delay(50);
-                                PlatformService.SendCtrlV();
+                                SendPasteKeys();
                                 await Task.Delay(150);
                                 if (!operation.IsSeparator) pastedClips++;
                             }
@@ -570,6 +570,12 @@ namespace CopyMaster
             public ClipModel Image;
             public string Text;
             public bool IsSeparator;
+        }
+
+        private static void SendPasteKeys()
+        {
+            string coreError;
+            if (!CoreBridge.SendCtrlV(out coreError)) PlatformService.SendCtrlV();
         }
 
         private List<PasteOperation> BuildPastePlan(List<ClipModel> clips)
@@ -647,6 +653,19 @@ namespace CopyMaster
             return true;
         }
 
+        public void AddCustomAccentColor(string color)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(color ?? string.Empty, "^#[0-9a-fA-F]{6}$")) return;
+            string normalized = color.ToLowerInvariant();
+            _store.Settings.CustomAccentColors.RemoveAll(delegate(string existing)
+            {
+                return string.Equals(existing, normalized, StringComparison.OrdinalIgnoreCase);
+            });
+            _store.Settings.CustomAccentColors.Insert(0, normalized);
+            _store.NormalizeSettings();
+            _store.Save();
+        }
+
         public void SaveLayout()
         {
             _store.NormalizeWindow();
@@ -656,6 +675,31 @@ namespace CopyMaster
         public void Notify(string message, string tone)
         {
             _window.ShowToast(message, tone);
+        }
+
+        public bool ExportBackup(string path)
+        {
+            string error;
+            if (BackupService.Export(_store, path, out error))
+            {
+                _window.ShowToast("Respaldo exportado.", "success");
+                return true;
+            }
+            _window.ShowToast("No se pudo exportar el respaldo: " + error, "error");
+            return false;
+        }
+
+        public bool ImportBackup(string path)
+        {
+            string error;
+            if (BackupService.Import(_store, path, out error))
+            {
+                _window.RefreshState();
+                _window.ShowToast("Respaldo importado.", "success");
+                return true;
+            }
+            _window.ShowToast("No se pudo importar el respaldo: " + error, "error");
+            return false;
         }
 
         public bool SetAutostart(bool enabled)

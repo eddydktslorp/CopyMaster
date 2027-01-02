@@ -10,6 +10,8 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 
+& (Join-Path $PSScriptRoot "build-rust.ps1") -OutputDirectory $OutputDirectory
+
 $framework = Join-Path $env:SystemRoot "Microsoft.NET\Framework64\v4.0.30319"
 $compiler = Join-Path $framework "csc.exe"
 if (-not (Test-Path $compiler)) {
@@ -27,11 +29,14 @@ $references = @(
     (Join-Path $framework "System.Core.dll"),
     (Join-Path $framework "System.Drawing.dll"),
     (Join-Path $framework "System.Windows.Forms.dll"),
-    (Join-Path $framework "System.Runtime.Serialization.dll")
+    (Join-Path $framework "System.Runtime.Serialization.dll"),
+    (Join-Path $framework "System.Net.Http.dll")
 )
 
 $sources = @(Get-ChildItem (Join-Path $root "native") -Filter "*.cs" | Sort-Object Name | ForEach-Object { $_.FullName })
 $output = Join-Path $OutputDirectory "CopyMaster.exe"
+$coreBinary = Join-Path $OutputDirectory "copymaster-core.exe"
+$supportQr = Join-Path $root "resources\apoyo_qr.png"
 $arguments = @(
     "/nologo",
     "/target:winexe",
@@ -40,6 +45,8 @@ $arguments = @(
     "/codepage:65001",
     ("/win32icon:" + (Join-Path $root "resources\icon.ico")),
     ("/win32manifest:" + (Join-Path $root "native\app.manifest")),
+    ("/resource:" + $coreBinary + ",copymaster.core.exe"),
+    ("/resource:" + $supportQr + ",copymaster.support.qr.png"),
     ("/out:" + $output)
 )
 $arguments += $sources

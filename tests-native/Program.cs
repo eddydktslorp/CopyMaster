@@ -23,6 +23,9 @@ internal static class NativeTests
         Run("guarda imágenes y las elimina", TestImagePersistence);
         Run("respeta el máximo del historial", TestLimit);
         Run("migra datos del formato anterior", TestLegacyImport);
+        Run("compara y valida actualizaciones", TestUpdaterVersioning);
+        Run("exporta e importa respaldo local", TestBackupRoundTrip);
+        Run("descarga el QR de apoyo", TestSupportQrExport);
 
         Console.WriteLine();
         Console.WriteLine("Resultado: " + _passed + " superadas, " + _failed + " fallidas.");
@@ -65,6 +68,71 @@ internal static class NativeTests
         var color = ThemeManager.ParseColor("#ABCDEF", System.Windows.Media.Colors.Black);
         Assert(color.R == 0xAB && color.G == 0xCD && color.B == 0xEF, "parseo de color");
         Assert(ThemeManager.ToHex(color) == "#abcdef", "color a hexadecimal");
+    }
+
+    private static void TestUpdaterVersioning()
+    {
+        Assert(Updater.IsNewerVersion("1.1.0", "1.0.0"), "versión nueva");
+        Assert(Updater.IsNewerVersion("v1.2.0", "1.1.9"), "prefijo v");
+        Assert(!Updater.IsNewerVersion("1.1.0", "1.1.0"), "misma versión");
+        Assert(!Updater.IsNewerVersion("1.0.9", "1.1.0"), "versión anterior");
+        Assert(!Updater.IsNewerVersion("texto", "1.1.0"), "versión inválida");
+        Assert(Updater.ParseVersion("1.1.0")[0] == 1 && Updater.ParseVersion("1.1.0")[2] == 0, "parseo");
+        string json = "{\"version\":\"1.2.0\",\"tag\":\"v1.2.0\",\"notes\":\"Prueba\"," +
+            "\"portable\":{\"name\":\"portable.exe\",\"url\":\"https://example.invalid/portable.exe\",\"size\":10,\"sha256\":\"" + new string('a', 64) + "\"}," +
+            "\"setup\":{\"name\":\"setup.exe\",\"url\":\"https://example.invalid/setup.exe\",\"size\":12,\"sha256\":\"" + new string('b', 64) + "\"}}";
+        UpdateManifest manifest = Updater.ParseManifest(json);
+        Assert(manifest.Version == "1.2.0" && manifest.Portable != null && manifest.Setup.Size == 12, "manifiesto de actualización");
+        Assert(Updater.IsNewerVersion(manifest.Version, AppInfo.Version), "AppInfo.Version legible");
+    }
+
+    private static void TestBackupRoundTrip()
+    {
+        ResetData();
+        DataStore store = new DataStore();
+        store.Load();
+        store.AddText("respaldo de texto");
+        byte[] png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nJ0AAAAASUVORK5CYII="
+        );
+        store.AddImage(png, 1, 1);
+        string backup = Path.Combine(Path.GetDirectoryName(AppPaths.DataDirectory),
+            "copymaster-test-" + Guid.NewGuid().ToString("N") + ".cmbackup.json");
+        string error;
+        try
+        {
+            Assert(BackupService.Export(store, backup, out error), "exportar: " + error);
+            ResetData();
+            DataStore restored = new DataStore();
+            restored.Load();
+            Assert(restored.Clips.Count == 0, "historial limpio antes de importar");
+            Assert(BackupService.Import(restored, backup, out error), "importar: " + error);
+            Assert(restored.Clips.Count == 2 && restored.Clips.Any(c => c.Content == "respaldo de texto"), "texto restaurado");
+            ClipModel image = restored.Clips.FirstOrDefault(c => c.IsImage);
+            Assert(image != null && image.ImageSource != null && File.Exists(restored.GetMediaPath(image.Id)), "imagen restaurada");
+        }
+        finally
+        {
+            if (File.Exists(backup)) File.Delete(backup);
+        }
+    }
+
+    private static void TestSupportQrExport()
+    {
+        string target = Path.Combine(Path.GetDirectoryName(AppPaths.DataDirectory),
+            "copymaster-qr-" + Guid.NewGuid().ToString("N") + ".png");
+        string error;
+        try
+        {
+            Assert(AppInfo.SaveQrPng(target, out error), "guardar QR: " + error);
+            byte[] bytes = File.ReadAllBytes(target);
+            Assert(bytes.Length > 1000, "QR descargado no vacío");
+            Assert(bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47, "firma PNG");
+        }
+        finally
+        {
+            if (File.Exists(target)) File.Delete(target);
+        }
     }
 
     private static void ResetData()

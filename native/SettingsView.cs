@@ -1,14 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Drawing = System.Drawing;
+using Microsoft.Win32;
 using WinForms = System.Windows.Forms;
 
 namespace CopyMaster
@@ -19,12 +26,16 @@ namespace CopyMaster
         private readonly Dictionary<string, Button> _themeButtons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> _backgroundButtons = new Dictionary<string, Button>();
         private readonly List<KeyValuePair<Border, string>> _accentSwatches = new List<KeyValuePair<Border, string>>();
-        private readonly Button[] _tabs = new Button[3];
-        private readonly ScrollViewer[] _pages = new ScrollViewer[3];
-        private readonly TextBlock[] _tabLabels = new TextBlock[3];
+        private readonly Button[] _tabs = new Button[4];
+        private readonly ScrollViewer[] _pages = new ScrollViewer[4];
+        private readonly TextBlock[] _tabLabels = new TextBlock[4];
         private TextBlock _opacityLabel;
         private Slider _opacitySlider;
         private TextBlock _accentHex;
+        private ColorWheel _colorWheel;
+        private TextBox _accentHexInput;
+        private TextBlock _accentError;
+        private WrapPanel _customAccentPanel;
         private SwitchToggle _spacingToggle;
         private SwitchToggle _newlineToggle;
         private SwitchToggle _searchToggle;
@@ -42,6 +53,15 @@ namespace CopyMaster
         private string _capturedShortcut;
         private bool _updating;
         private int _activeTab;
+        private TextBlock _updateStatus;
+        private TextBlock _updateNotes;
+        private Button _checkUpdatesButton;
+        private Button _downloadUpdateButton;
+        private Button _installUpdateButton;
+        private ProgressBar _updateProgress;
+        private UpdateManifest _availableUpdate;
+        private string _downloadedUpdatePath;
+        private bool _updateBusy;
 
         private static readonly string[] ThemeIds = new string[] { "dark", "light", "midnight", "rose" };
         private static readonly string[] ThemeLabels = new string[] { "Oscuro", "Claro", "Medianoche", "Rosa" };
@@ -65,7 +85,7 @@ namespace CopyMaster
             card.MaxWidth = 570;
             card.HorizontalAlignment = HorizontalAlignment.Center;
             card.VerticalAlignment = VerticalAlignment.Center;
-            card.CornerRadius = new CornerRadius(16);
+            card.CornerRadius = new CornerRadius(StudioProvider.Radius("Panel"));
             card.BorderThickness = new Thickness(1);
             card.SetResourceReference(Border.BackgroundProperty, "WindowBg");
             card.SetResourceReference(Border.BorderBrushProperty, "BorderBrushSoft");
@@ -86,7 +106,7 @@ namespace CopyMaster
             StackPanel tabs = new StackPanel();
             tabs.Orientation = Orientation.Horizontal;
             tabs.Margin = new Thickness(20, 12, 20, 0);
-            string[] labels = new string[] { "Apariencia", "Atajos", "Comportamiento" };
+            string[] labels = new string[] { "Apariencia", "Atajos", "Comportamiento", "Sistema" };
             for (int i = 0; i < labels.Length; i++)
             {
                 int tabIndex = i;
@@ -105,6 +125,7 @@ namespace CopyMaster
             _pages[0] = WrapPage(BuildAppearance());
             _pages[1] = WrapPage(BuildShortcuts());
             _pages[2] = WrapPage(BuildBehavior());
+            _pages[3] = WrapPage(BuildSystem());
             for (int i = 0; i < _pages.Length; i++) pages.Children.Add(_pages[i]);
             Grid.SetRow(pages, 2);
             grid.Children.Add(pages);
@@ -117,8 +138,19 @@ namespace CopyMaster
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             TextBlock note = UiKit.Text("El historial y los ajustes se guardan solo en este equipo.", 9, "TextSecondary");
-            TextBlock author = UiKit.Text("CopyMaster 1.0.0 · por eddydktslorp", 9, "TextSecondary", true);
+            TextBlock author = new TextBlock();
+            author.FontFamily = UiKit.UiFont;
+            author.FontSize = StudioProvider.FontSize("Caption");
+            author.VerticalAlignment = VerticalAlignment.Center;
+            author.SetResourceReference(TextBlock.ForegroundProperty, "Studio.Color.TextMuted");
             author.Margin = new Thickness(10, 0, 0, 0);
+            Hyperlink authorLink = new Hyperlink(new Run("CopyMaster " + AppInfo.Version + " · por " + AppInfo.Author));
+            authorLink.SetResourceReference(TextElement.ForegroundProperty, "Studio.Color.Accent");
+            authorLink.TextDecorations = TextDecorations.Underline;
+            authorLink.ToolTip = AppInfo.AuthorUrl;
+            AutomationProperties.SetName(authorLink, "Por " + AppInfo.Author + " — abrir perfil de GitHub");
+            authorLink.Click += delegate { OpenUrl(AppInfo.AuthorUrl); };
+            author.Inlines.Add(authorLink);
             Grid.SetColumn(author, 1);
             footerGrid.Children.Add(note);
             footerGrid.Children.Add(author);
@@ -268,32 +300,127 @@ namespace CopyMaster
                 _accentSwatches.Add(new KeyValuePair<Border, string>(swatch, color));
                 accentRow.Children.Add(swatch);
             }
-            Button custom = UiKit.SecondaryButton("Elegir…");
-            custom.Padding = new Thickness(8, 4, 8, 4);
-            custom.Click += delegate
-            {
-                ChangeAccentWithDialog();
-            };
-            accentRow.Children.Add(custom);
             accent.Children.Add(accentRow);
+            StackPanel picker = new StackPanel();
+            picker.Margin = new Thickness(0, 10, 0, 0);
+            Grid pickerGrid = new Grid();
+            pickerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            pickerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _colorWheel = new ColorWheel();
+            _colorWheel.Margin = new Thickness(0, 0, 14, 0);
+            _colorWheel.ColorChanged += delegate(Color picked)
+            {
+                if (_updating) return;
+                string hex = ThemeManager.ToHex(picked);
+                _accentHexInput.Text = hex;
+                _accentHex.Text = hex;
+                _app.SetSetting("accentColor", hex);
+            };
+            pickerGrid.Children.Add(_colorWheel);
+            StackPanel pickerControls = new StackPanel();
+            pickerControls.Children.Add(UiKit.Text("Color personalizado", 11, "TextPrimary"));
+            _accentHexInput = new TextBox();
+            _accentHexInput.Text = "#6366f1";
+            _accentHexInput.Width = 120;
+            _accentHexInput.MaxLength = 7;
+            _accentHexInput.Padding = new Thickness(6, 3, 6, 3);
+            _accentHexInput.Margin = new Thickness(0, 5, 0, 0);
+            _accentHexInput.HorizontalAlignment = HorizontalAlignment.Left;
+            _accentHexInput.SetResourceReference(Control.BackgroundProperty, "CardBg");
+            _accentHexInput.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+            _accentHexInput.SetResourceReference(Control.BorderBrushProperty, "BorderBrushSoft");
+            AutomationProperties.SetName(_accentHexInput, "Código hexadecimal del color de acento");
+            _accentHexInput.TextChanged += delegate { if (_accentError != null) _accentError.Text = string.Empty; };
+            pickerControls.Children.Add(_accentHexInput);
+            TextBlock hexHelp = UiKit.Text("Editable con formato #RRGGBB.", 9, "TextSecondary");
+            hexHelp.Margin = new Thickness(0, 3, 0, 0);
+            pickerControls.Children.Add(hexHelp);
+            _accentError = UiKit.Text(string.Empty, 9, "DangerText", false, true);
+            _accentError.Margin = new Thickness(0, 2, 0, 0);
+            pickerControls.Children.Add(_accentError);
+            StackPanel pickerButtons = new StackPanel();
+            pickerButtons.Orientation = Orientation.Horizontal;
+            pickerButtons.Margin = new Thickness(0, 6, 0, 0);
+            Button applyHex = UiKit.PrimaryButton("Aplicar");
+            applyHex.Padding = new Thickness(8, 4, 8, 4);
+            applyHex.Click += delegate { ApplyAccentHex(); };
+            pickerButtons.Children.Add(applyHex);
+            Button addPalette = UiKit.SecondaryButton("Añadir a paleta");
+            addPalette.Padding = new Thickness(8, 4, 8, 4);
+            addPalette.Margin = new Thickness(5, 0, 0, 0);
+            addPalette.Click += delegate { AddCustomAccentColor(); };
+            pickerButtons.Children.Add(addPalette);
+            pickerControls.Children.Add(pickerButtons);
+            TextBlock customPaletteLabel = UiKit.Text("Paleta personalizada persistente", 9, "TextSecondary");
+            customPaletteLabel.Margin = new Thickness(0, 10, 0, 4);
+            pickerControls.Children.Add(customPaletteLabel);
+            _customAccentPanel = new WrapPanel();
+            pickerControls.Children.Add(_customAccentPanel);
+            Grid.SetColumn(pickerControls, 1);
+            pickerGrid.Children.Add(pickerControls);
+            picker.Children.Add(pickerGrid);
+            accent.Children.Add(picker);
             root.Children.Add(accent);
 
             return root;
         }
 
-        private void ChangeAccentWithDialog()
+        private string TryApplyAccentHex()
         {
-            Color current = ThemeManager.ParseColor(_app.Settings.AccentColor, Colors.Indigo);
-            using (WinForms.ColorDialog dialog = new WinForms.ColorDialog())
+            string value = (_accentHexInput.Text ?? string.Empty).Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(value, "^#[0-9a-fA-F]{6}$"))
             {
-                dialog.FullOpen = true;
-                dialog.Color = Drawing.Color.FromArgb(255, current.R, current.G, current.B);
-                if (dialog.ShowDialog() == WinForms.DialogResult.OK)
-                {
-                    string hex = string.Format(CultureInfo.InvariantCulture, "#{0:x2}{1:x2}{2:x2}",
-                        dialog.Color.R, dialog.Color.G, dialog.Color.B);
-                    _app.SetSetting("accentColor", hex);
-                }
+                _accentError.Text = "Código no válido. Usa #RRGGBB, por ejemplo #6366f1.";
+                return null;
+            }
+            string hex = value.ToLowerInvariant();
+            _accentError.Text = string.Empty;
+            _app.SetSetting("accentColor", hex);
+            _colorWheel.SetColor(ThemeManager.ParseColor(hex, Colors.Indigo));
+            return hex;
+        }
+
+        private void ApplyAccentHex()
+        {
+            TryApplyAccentHex();
+        }
+
+        private void AddCustomAccentColor()
+        {
+            string hex = TryApplyAccentHex();
+            if (hex == null) return;
+            _app.AddCustomAccentColor(hex);
+            RenderCustomAccentSwatches();
+            _accentError.Text = string.Empty;
+        }
+
+        private void RenderCustomAccentSwatches()
+        {
+            if (_customAccentPanel == null) return;
+            _customAccentPanel.Children.Clear();
+            List<string> colors = _app.Settings.CustomAccentColors ?? new List<string>();
+            if (colors.Count == 0)
+            {
+                TextBlock empty = UiKit.Text("Aún no hay colores guardados.", 9, "TextSecondary");
+                _customAccentPanel.Children.Add(empty);
+                return;
+            }
+            foreach (string color in colors)
+            {
+                string fixedColor = color;
+                Border swatch = new Border();
+                swatch.Width = 22;
+                swatch.Height = 22;
+                swatch.CornerRadius = new CornerRadius(11);
+                swatch.BorderThickness = new Thickness(1);
+                swatch.BorderBrush = Brushes.White;
+                swatch.Background = new SolidColorBrush(ThemeManager.ParseColor(fixedColor, Colors.Indigo));
+                swatch.Margin = new Thickness(0, 0, 6, 4);
+                swatch.Cursor = Cursors.Hand;
+                swatch.ToolTip = fixedColor;
+                AutomationProperties.SetName(swatch, "Aplicar color de acento " + fixedColor);
+                swatch.MouseLeftButtonUp += delegate { _app.SetSetting("accentColor", fixedColor); };
+                _customAccentPanel.Children.Add(swatch);
             }
         }
 
@@ -456,6 +583,344 @@ namespace CopyMaster
             return root;
         }
 
+        private static Border StudioCard()
+        {
+            Border card = new Border();
+            card.CornerRadius = new CornerRadius(StudioProvider.Radius("Card"));
+            card.BorderThickness = new Thickness(1);
+            card.Padding = new Thickness(12);
+            card.SetResourceReference(Border.BackgroundProperty, "Studio.Color.Surface");
+            card.SetResourceReference(Border.BorderBrushProperty, "Studio.Color.Border");
+            return card;
+        }
+
+        private static TextBlock StudioText(string text, string scale = "Body", bool bold = false,
+            bool wrap = true, string tone = "Studio.Color.Text")
+        {
+            TextBlock block = UiKit.TextBlock(text, StudioProvider.FontSize(scale), tone,
+                bold ? FontWeights.SemiBold : FontWeights.Normal, wrap);
+            return block;
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch { }
+        }
+
+        private static void AddAuthorLink(TextBlock parent, string prefix)
+        {
+            if (!string.IsNullOrEmpty(prefix)) parent.Inlines.Add(new Run(prefix));
+            Hyperlink link = new Hyperlink(new Run(AppInfo.Author));
+            link.SetResourceReference(TextElement.ForegroundProperty, "Studio.Color.Accent");
+            link.ToolTip = AppInfo.AuthorUrl;
+            AutomationProperties.SetName(link, "Abrir perfil de " + AppInfo.Author);
+            link.Click += delegate { OpenUrl(AppInfo.AuthorUrl); };
+            parent.Inlines.Add(link);
+        }
+
+        private StackPanel BuildSystem()
+        {
+            StackPanel root = new StackPanel();
+
+            StackPanel updates = CreateSection("Actualizaciones");
+            Border updateCard = StudioCard();
+            StackPanel updateBody = new StackPanel();
+            TextBlock current = StudioText("Versión instalada: " + AppInfo.Version + " · Windows x64", "Body", true);
+            updateBody.Children.Add(current);
+            _updateStatus = StudioText("Comprueba si hay una versión más reciente en GitHub.", "Body", false, true, "Studio.Color.TextMuted");
+            _updateStatus.Margin = new Thickness(0, 4, 0, 0);
+            updateBody.Children.Add(_updateStatus);
+            _updateNotes = StudioText(string.Empty, "Caption", false, true, "Studio.Color.TextMuted");
+            _updateNotes.Margin = new Thickness(0, 4, 0, 0);
+            updateBody.Children.Add(_updateNotes);
+            StackPanel updateButtons = new StackPanel();
+            updateButtons.Orientation = Orientation.Horizontal;
+            updateButtons.Margin = new Thickness(0, 8, 0, 0);
+            _checkUpdatesButton = UiKit.FlatButton("Buscar actualizaciones", "TransparentBg", "CardHoverBg",
+                "Studio.Color.Accent", "Studio.Color.Border", 8);
+            _checkUpdatesButton.Padding = new Thickness(9, 4, 9, 4);
+            AutomationProperties.SetName(_checkUpdatesButton, "Buscar actualizaciones");
+            _checkUpdatesButton.Click += async delegate { await CheckUpdatesAsync(); };
+            updateButtons.Children.Add(_checkUpdatesButton);
+            _downloadUpdateButton = UiKit.SecondaryButton("Descargar actualización");
+            _downloadUpdateButton.Padding = new Thickness(9, 4, 9, 4);
+            _downloadUpdateButton.Margin = new Thickness(5, 0, 0, 0);
+            _downloadUpdateButton.IsEnabled = false;
+            _downloadUpdateButton.Click += async delegate { await DownloadUpdateAsync(); };
+            updateButtons.Children.Add(_downloadUpdateButton);
+            _installUpdateButton = UiKit.PrimaryButton("Instalar y reiniciar");
+            _installUpdateButton.Padding = new Thickness(9, 4, 9, 4);
+            _installUpdateButton.Margin = new Thickness(5, 0, 0, 0);
+            _installUpdateButton.IsEnabled = false;
+            _installUpdateButton.Click += delegate { InstallUpdate(); };
+            updateButtons.Children.Add(_installUpdateButton);
+            updateBody.Children.Add(updateButtons);
+            _updateProgress = new ProgressBar();
+            _updateProgress.Minimum = 0;
+            _updateProgress.Maximum = 100;
+            _updateProgress.Height = 6;
+            _updateProgress.Margin = new Thickness(0, 8, 0, 0);
+            _updateProgress.Visibility = Visibility.Collapsed;
+            _updateProgress.SetResourceReference(ProgressBar.ForegroundProperty, "Studio.Color.Accent");
+            updateBody.Children.Add(_updateProgress);
+            TextBlock updateNote = StudioText(
+                "Solo se consulta GitHub cuando pulsas el botón. La descarga, la verificación SHA-256 y la instalación son acciones explícitas; no hay telemetría.",
+                "Caption", false, true, "Studio.Color.TextMuted");
+            updateNote.Margin = new Thickness(0, 7, 0, 0);
+            updateBody.Children.Add(updateNote);
+            updateCard.Child = updateBody;
+            updates.Children.Add(updateCard);
+            root.Children.Add(updates);
+
+            StackPanel support = CreateSection("Apoyo");
+            Border supportCard = StudioCard();
+            Grid supportGrid = new Grid();
+            supportGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            supportGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            StackPanel supportText = new StackPanel();
+            supportText.Children.Add(StudioText("CopyMaster es gratuito y no comercial.", "Body", true));
+            TextBlock supportDescription = StudioText(
+                "Si el proyecto te resulta útil puedes apoyar su desarrollo con Ko-fi o el QR de Yape. El enlace abre tu navegador; el QR se puede guardar como PNG.",
+                "Caption", false, true, "Studio.Color.TextMuted");
+            supportDescription.Margin = new Thickness(0, 4, 12, 0);
+            supportText.Children.Add(supportDescription);
+            StackPanel supportButtons = new StackPanel();
+            supportButtons.Orientation = Orientation.Horizontal;
+            supportButtons.Margin = new Thickness(0, 8, 0, 0);
+            Button kofi = UiKit.PrimaryButton("Abrir Ko-fi");
+            kofi.Padding = new Thickness(9, 4, 9, 4);
+            AutomationProperties.SetName(kofi, "Abrir Ko-fi de " + AppInfo.Author);
+            kofi.Click += delegate { OpenUrl(AppInfo.KoFiUrl); };
+            supportButtons.Children.Add(kofi);
+            Button saveQr = UiKit.SecondaryButton("Descargar QR");
+            saveQr.Padding = new Thickness(9, 4, 9, 4);
+            saveQr.Margin = new Thickness(5, 0, 0, 0);
+            AutomationProperties.SetName(saveQr, "Descargar QR de apoyo como PNG");
+            saveQr.Click += delegate { SaveSupportQr(); };
+            supportButtons.Children.Add(saveQr);
+            supportText.Children.Add(supportButtons);
+            supportGrid.Children.Add(supportText);
+            byte[] qrBytes = AppInfo.ReadQrPng();
+            if (qrBytes.Length > 0)
+            {
+                BitmapImage qr = new BitmapImage();
+                using (MemoryStream stream = new MemoryStream(qrBytes))
+                {
+                    qr.BeginInit();
+                    qr.CacheOption = BitmapCacheOption.OnLoad;
+                    qr.StreamSource = stream;
+                    qr.EndInit();
+                }
+                qr.Freeze();
+                Border qrFrame = new Border();
+                qrFrame.CornerRadius = new CornerRadius(StudioProvider.Radius("Control"));
+                qrFrame.BorderThickness = new Thickness(1);
+                qrFrame.Padding = new Thickness(4);
+                qrFrame.Background = Brushes.White;
+                qrFrame.SetResourceReference(Border.BorderBrushProperty, "Studio.Color.Border");
+                Image qrImage = new Image();
+                qrImage.Source = qr;
+                qrImage.Width = 104;
+                qrImage.Height = 104;
+                qrImage.Stretch = Stretch.Uniform;
+                AutomationProperties.SetName(qrImage, "QR de apoyo de eddydktslorp (Yape)");
+                qrFrame.Child = qrImage;
+                Grid.SetColumn(qrFrame, 1);
+                supportGrid.Children.Add(qrFrame);
+            }
+            supportCard.Child = supportGrid;
+            support.Children.Add(supportCard);
+            root.Children.Add(support);
+
+            StackPanel backup = CreateSection("Respaldo local");
+            Border backupCard = StudioCard();
+            StackPanel backupBody = new StackPanel();
+            TextBlock backupInfo = StudioText(
+                "Exporta o restaura tu historial en un archivo .cmbackup.json. El respaldo no incluye preferencias ni se envía a ninguna nube.",
+                "Caption", false, true, "Studio.Color.TextMuted");
+            backupBody.Children.Add(backupInfo);
+            StackPanel backupButtons = new StackPanel();
+            backupButtons.Orientation = Orientation.Horizontal;
+            backupButtons.Margin = new Thickness(0, 8, 0, 0);
+            Button exportBackup = UiKit.SecondaryButton("Exportar respaldo");
+            exportBackup.Padding = new Thickness(9, 4, 9, 4);
+            exportBackup.Click += delegate { ExportBackup(); };
+            backupButtons.Children.Add(exportBackup);
+            Button importBackup = UiKit.SecondaryButton("Importar respaldo");
+            importBackup.Padding = new Thickness(9, 4, 9, 4);
+            importBackup.Margin = new Thickness(5, 0, 0, 0);
+            importBackup.Click += delegate { ImportBackup(); };
+            backupButtons.Children.Add(importBackup);
+            backupBody.Children.Add(backupButtons);
+            backupCard.Child = backupBody;
+            backup.Children.Add(backupCard);
+            root.Children.Add(backup);
+
+            StackPanel design = CreateSection("Diseño y autoría");
+            Border designCard = StudioCard();
+            StackPanel designBody = new StackPanel();
+            designBody.Children.Add(StudioText("Sistema Studio 1.0 · interfaz WPF nativa", "Body", true));
+            TextBlock designDescription = StudioText(
+                "StudioProvider aplica los tokens Studio.Color.*, Studio.Spacing.*, Studio.Radius.* y Studio.Typography.* a los controles reales de CopyMaster.",
+                "Caption", false, true, "Studio.Color.TextMuted");
+            designDescription.Margin = new Thickness(0, 4, 0, 0);
+            designBody.Children.Add(designDescription);
+            TextBlock byline = new TextBlock();
+            byline.FontFamily = UiKit.UiFont;
+            byline.FontSize = StudioProvider.FontSize("Body");
+            byline.Margin = new Thickness(0, 8, 0, 0);
+            byline.SetResourceReference(TextBlock.ForegroundProperty, "Studio.Color.Text");
+            AddAuthorLink(byline, "Autoría: ");
+            byline.Inlines.Add(new Run(" · "));
+            Hyperlink repo = new Hyperlink(new Run("Repositorio"));
+            repo.SetResourceReference(TextElement.ForegroundProperty, "Studio.Color.Accent");
+            repo.Click += delegate { OpenUrl(AppInfo.RepositoryUrl); };
+            byline.Inlines.Add(repo);
+            designBody.Children.Add(byline);
+            designCard.Child = designBody;
+            design.Children.Add(designCard);
+            root.Children.Add(design);
+            return root;
+        }
+
+        private async Task CheckUpdatesAsync()
+        {
+            if (_updateBusy) return;
+            _updateBusy = true;
+            _checkUpdatesButton.IsEnabled = false;
+            _downloadUpdateButton.IsEnabled = false;
+            _installUpdateButton.IsEnabled = false;
+            _availableUpdate = null;
+            _downloadedUpdatePath = null;
+            _updateNotes.Text = string.Empty;
+            _updateStatus.Text = "Buscando actualizaciones en GitHub…";
+            try
+            {
+                UpdateManifest manifest = await Updater.FetchAsync(CancellationToken.None);
+                if (Updater.IsNewerVersion(manifest.Version, AppInfo.Version))
+                {
+                    _availableUpdate = manifest;
+                    _updateStatus.Text = "Nueva versión disponible: " + manifest.Version;
+                    _updateNotes.Text = string.IsNullOrWhiteSpace(manifest.Notes) ? string.Empty : manifest.Notes;
+                    _downloadUpdateButton.IsEnabled = true;
+                    _installUpdateButton.Content = Updater.IsInstalled ? "Instalar actualización" : "Instalar y reiniciar";
+                }
+                else
+                {
+                    _updateStatus.Text = "Tienes la última versión publicada (" + AppInfo.Version + ").";
+                }
+            }
+            catch (Exception ex)
+            {
+                _updateStatus.Text = "No se pudo consultar la actualización: " + ex.Message;
+            }
+            finally
+            {
+                _updateBusy = false;
+                _checkUpdatesButton.IsEnabled = true;
+            }
+        }
+
+        private async Task DownloadUpdateAsync()
+        {
+            if (_updateBusy || _availableUpdate == null) return;
+            UpdateAsset asset = Updater.SelectAsset(_availableUpdate);
+            if (asset == null) return;
+            _updateBusy = true;
+            _downloadUpdateButton.IsEnabled = false;
+            _installUpdateButton.IsEnabled = false;
+            _updateProgress.Value = 0;
+            _updateProgress.Visibility = Visibility.Visible;
+            _updateStatus.Text = "Descargando " + asset.Name + "…";
+            try
+            {
+                string destination = Updater.DownloadDestination(asset, Updater.IsInstalled);
+                Progress<int> progress = new Progress<int>(delegate(int percent)
+                {
+                    _updateProgress.Value = percent;
+                    _updateStatus.Text = "Descargando " + asset.Name + " · " + percent + "%";
+                });
+                _downloadedUpdatePath = await Updater.DownloadAsync(asset, destination, progress, CancellationToken.None);
+                _updateStatus.Text = "Descarga completada y verificada con SHA-256.";
+                _installUpdateButton.IsEnabled = true;
+            }
+            catch (Exception ex)
+            {
+                _updateStatus.Text = "No se pudo descargar la actualización: " + ex.Message;
+                _downloadUpdateButton.IsEnabled = true;
+            }
+            finally
+            {
+                _updateBusy = false;
+                _updateProgress.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void InstallUpdate()
+        {
+            if (_availableUpdate == null || string.IsNullOrEmpty(_downloadedUpdatePath)) return;
+            UpdateAsset asset = Updater.SelectAsset(_availableUpdate);
+            if (!Updater.ValidateDownload(_downloadedUpdatePath, asset))
+            {
+                _updateStatus.Text = "El archivo descargado ya no coincide con el SHA-256 publicado. Descárgalo de nuevo.";
+                _installUpdateButton.IsEnabled = false;
+                _downloadUpdateButton.IsEnabled = true;
+                return;
+            }
+            try
+            {
+                Updater.InstallDownloaded(_downloadedUpdatePath, _availableUpdate);
+                _updateStatus.Text = Updater.IsInstalled
+                    ? "Instalando la actualización. CopyMaster se cerrará y se abrirá de nuevo al terminar."
+                    : "Iniciando la nueva versión portable. CopyMaster se cerrará.";
+                Application.Current.Shutdown();
+            }
+            catch (Exception ex)
+            {
+                _updateStatus.Text = "No se pudo iniciar la instalación: " + ex.Message;
+            }
+        }
+
+        private void SaveSupportQr()
+        {
+            SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Title = "Guardar QR de apoyo";
+            dialog.FileName = "apoyo_qr.png";
+            dialog.DefaultExt = ".png";
+            dialog.Filter = "Imagen PNG|*.png";
+            if (dialog.ShowDialog() == true)
+            {
+                string error;
+                if (!AppInfo.SaveQrPng(dialog.FileName, out error))
+                    _updateStatus.Text = "No se pudo guardar el QR: " + error;
+            }
+        }
+
+        private void ExportBackup()
+        {
+            SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Title = "Exportar respaldo de CopyMaster";
+            dialog.FileName = "copymaster-respaldo-" + DateTime.Now.ToString("yyyy-MM-dd") + ".cmbackup.json";
+            dialog.DefaultExt = ".cmbackup.json";
+            dialog.Filter = "Respaldo de CopyMaster|*.cmbackup.json|Archivo JSON|*.json";
+            if (dialog.ShowDialog() == true) _app.ExportBackup(dialog.FileName);
+        }
+
+        private void ImportBackup()
+        {
+            OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Title = "Importar respaldo de CopyMaster";
+            dialog.Filter = "Respaldo de CopyMaster|*.cmbackup.json|Archivo JSON|*.json";
+            if (dialog.ShowDialog() == true)
+            {
+                if (_app.ImportBackup(dialog.FileName)) RefreshFromModel();
+            }
+        }
+
         private FrameworkElement CreateToggleRow(string title, string description,
             out SwitchToggle toggle, Action<bool> changed)
         {
@@ -506,6 +971,9 @@ namespace CopyMaster
                 if (Math.Abs(_opacitySlider.Value - opacity) > 0.01) _opacitySlider.Value = opacity;
                 _opacityLabel.Text = "Opacidad de la ventana — " + opacity + "%";
                 _accentHex.Text = s.AccentColor;
+                if (_colorWheel != null) _colorWheel.SetColor(ThemeManager.ParseColor(s.AccentColor, Colors.Indigo));
+                if (_accentHexInput != null) _accentHexInput.Text = s.AccentColor;
+                RenderCustomAccentSwatches();
                 foreach (KeyValuePair<Border, string> swatch in _accentSwatches)
                 {
                     bool selected = string.Equals(swatch.Value, s.AccentColor, StringComparison.OrdinalIgnoreCase);

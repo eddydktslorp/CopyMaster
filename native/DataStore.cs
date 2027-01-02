@@ -90,6 +90,18 @@ namespace CopyMaster
             s.Blur = Math.Max(0, Math.Min(40, s.Blur));
             HotkeySpec parsed = HotkeySpec.Parse(s.ShortcutToggle);
             s.ShortcutToggle = parsed == null ? "Alt+V" : parsed.Canonical;
+            List<string> colors = new List<string>();
+            if (s.CustomAccentColors != null)
+            {
+                foreach (string color in s.CustomAccentColors)
+                {
+                    if (!_accentPattern.IsMatch(color ?? string.Empty)) continue;
+                    string normalized = color.ToLowerInvariant();
+                    if (!colors.Contains(normalized)) colors.Add(normalized);
+                    if (colors.Count == 12) break;
+                }
+            }
+            s.CustomAccentColors = colors;
         }
 
         public void NormalizeWindow()
@@ -120,7 +132,7 @@ namespace CopyMaster
             State.UiRevision = 3;
         }
 
-        private void NormalizeClips()
+        public void NormalizeClips()
         {
             List<ClipModel> valid = new List<ClipModel>();
             HashSet<string> ids = new HashSet<string>();
@@ -169,8 +181,22 @@ namespace CopyMaster
                     DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(StoreModel));
                     serializer.WriteObject(stream, State);
                 }
-                File.Copy(temporary, AppPaths.DataFile, true);
-                File.Delete(temporary);
+                if (File.Exists(AppPaths.DataFile))
+                {
+                    try
+                    {
+                        File.Replace(temporary, AppPaths.DataFile, null, true);
+                    }
+                    catch (IOException)
+                    {
+                        File.Copy(temporary, AppPaths.DataFile, true);
+                        File.Delete(temporary);
+                    }
+                }
+                else
+                {
+                    File.Move(temporary, AppPaths.DataFile);
+                }
             }
             catch
             {

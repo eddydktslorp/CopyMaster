@@ -51,6 +51,19 @@ namespace CopyMaster
             Set(app, "OnStatusText", Frozen(Colors.White));
             Set(app, "DangerText", Frozen(Color.FromRgb(248, 113, 113)));
             Set(app, "TransparentBg", Brushes.Transparent);
+            StudioProvider.SetColors(app,
+                window,
+                Frozen(palette.Card),
+                Frozen(palette.CardHover),
+                Frozen(WithAlpha(palette.TextPrimary, 0.94)),
+                Frozen(WithAlpha(palette.TextSecondary, 0.68)),
+                Frozen(WithAlpha(palette.Border, 0.13)),
+                Frozen(accent),
+                Frozen(ContrastColor(accent)),
+                Frozen(selected),
+                Frozen(Color.FromRgb(16, 185, 129)),
+                Frozen(Color.FromRgb(220, 38, 38))
+            );
         }
 
         private static Palette GetPalette(string theme)

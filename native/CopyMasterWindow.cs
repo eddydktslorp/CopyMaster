@@ -159,7 +159,7 @@ namespace CopyMaster
             _root.Children.Add(_confirmHost);
 
             _toast = new Border();
-            _toast.CornerRadius = new CornerRadius(16);
+            _toast.CornerRadius = new CornerRadius(StudioProvider.Radius("Panel"));
             _toast.Padding = new Thickness(13, 7, 13, 7);
             _toast.HorizontalAlignment = HorizontalAlignment.Center;
             _toast.VerticalAlignment = VerticalAlignment.Bottom;
@@ -745,7 +745,7 @@ namespace CopyMaster
             popup.PopupAnimation = PopupAnimation.Fade;
 
             Border panel = new Border();
-            panel.CornerRadius = new CornerRadius(10);
+            panel.CornerRadius = new CornerRadius(StudioProvider.Radius("Card"));
             panel.BorderThickness = new Thickness(1);
             panel.Padding = new Thickness(4);
             panel.Margin = new Thickness(5);
@@ -931,7 +931,7 @@ namespace CopyMaster
             card.Width = cardWidth;
             card.Height = cardHeight;
             card.Margin = new Thickness(0, 0, CardGap, CardGap);
-            card.CornerRadius = new CornerRadius(10);
+            card.CornerRadius = new CornerRadius(StudioProvider.Radius("Card"));
             card.BorderThickness = new Thickness(1);
             card.ClipToBounds = true;
             card.Cursor = Cursors.Hand;
