@@ -9,6 +9,8 @@ node_modules/
 .npm-cache/
 .cache/
 .tools/
+rust-core/target/
+*.cmbackup.json
 .vs/
 packages/
 *.user
