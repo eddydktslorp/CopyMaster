@@ -90,6 +90,8 @@ compila `copymaster-core.exe` y compila la app WPF con `csc.exe`.
 y `SHA256SUMS.txt`. El flujo `.github/workflows/build.yml` instala Rust y NSIS,
 prueba, empaqueta y publica en cada tag `v*`. Los archivos de `build/`,
 `rust-core/target/` y los respaldos `.cmbackup.json` están ignorados por Git.
+El registro de las comprobaciones de la entrega está en
+[docs/VERIFICACION.md](docs/VERIFICACION.md).
 
 ## Capturas
 
