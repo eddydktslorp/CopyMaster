@@ -20,6 +20,9 @@ jobs:
         shell: powershell
         run: choco install nsis --no-progress -y
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Run native tests
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-native.ps1
@@ -28,7 +31,7 @@ jobs:
         shell: powershell
         run: |
           $version = "${{ github.ref_name }}" -replace '^v', ''
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '1.0.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { $version = '1.1.0' }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package-native.ps1 -Version $version
 
       - name: Upload Windows executables
@@ -38,6 +41,8 @@ jobs:
           path: |
             release/CopyMaster-Portable-*.exe
             release/CopyMaster-Setup-*.exe
+            release/CopyMaster-Core-*.exe
+            release/update.json
             release/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -49,4 +54,6 @@ jobs:
           files: |
             release/CopyMaster-Portable-*.exe
             release/CopyMaster-Setup-*.exe
+            release/CopyMaster-Core-*.exe
+            release/update.json
             release/SHA256SUMS.txt

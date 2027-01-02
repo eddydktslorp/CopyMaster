@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "1.0.0"
+    [string]$Version = "1.1.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +21,9 @@ if ($LASTEXITCODE -ne 0) {
 $sourceExe = Join-Path $buildDirectory "CopyMaster.exe"
 $portable = Join-Path $releaseDirectory "CopyMaster-Portable-$Version-x64.exe"
 $setup = Join-Path $releaseDirectory "CopyMaster-Setup-$Version-x64.exe"
+$coreAsset = Join-Path $releaseDirectory "CopyMaster-Core-$Version-x64.exe"
 Copy-Item -LiteralPath $sourceExe -Destination $portable -Force
+Copy-Item -LiteralPath (Join-Path $buildDirectory "copymaster-core.exe") -Destination $coreAsset -Force
 
 $makensisCandidates = @(
     (Join-Path $env:ProgramFiles "NSIS\makensis.exe"),
@@ -56,15 +58,46 @@ if ($LASTEXITCODE -ne 0) {
     throw "NSIS falló con código $LASTEXITCODE."
 }
 
-$hashLines = @()
-foreach ($artifact in @($portable, $setup)) {
+foreach ($artifact in @($portable, $setup, $coreAsset)) {
     & icacls.exe $artifact /setintegritylevel Medium | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-Warning ("No se pudo fijar la integridad Media en {0}." -f [IO.Path]::GetFileName($artifact))
     }
-    $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-    $hashLines += "$hash *$([IO.Path]::GetFileName($artifact))"
     Write-Host ("{0} ({1:N1} MB)" -f [IO.Path]::GetFileName($artifact), ((Get-Item $artifact).Length / 1MB))
+}
+
+function Get-Sha256([string]$file) {
+    return (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+$baseUrl = "https://github.com/eddydktslorp/CopyMaster/releases/download/v$Version"
+$portableSha = Get-Sha256 $portable
+$setupSha = Get-Sha256 $setup
+$coreSha = Get-Sha256 $coreAsset
+$updatePath = Join-Path $releaseDirectory "update.json"
+$manifest = [ordered]@{
+    version = $Version
+    tag = "v$Version"
+    publishedAt = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+    notes = "CopyMaster $Version incluye nucleo Rust, actualizador integrado, apoyo en la app, sistema Studio y mejoras de persistencia."
+    portable = [ordered]@{
+        name = [IO.Path]::GetFileName($portable)
+        url = "$baseUrl/$([IO.Path]::GetFileName($portable))"
+        size = (Get-Item $portable).Length
+        sha256 = $portableSha
+    }
+    setup = [ordered]@{
+        name = [IO.Path]::GetFileName($setup)
+        url = "$baseUrl/$([IO.Path]::GetFileName($setup))"
+        size = (Get-Item $setup).Length
+        sha256 = $setupSha
+    }
+}
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
+[IO.File]::WriteAllText($updatePath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
+
+$hashLines = @()
+foreach ($artifact in @($portable, $setup, $coreAsset, $updatePath)) {
+    $hashLines += "$(Get-Sha256 $artifact) *$([IO.Path]::GetFileName($artifact))"
 }
 $hashLines | Set-Content -Encoding ascii (Join-Path $releaseDirectory "SHA256SUMS.txt")
 Write-Host "Artefactos listos en $releaseDirectory"
